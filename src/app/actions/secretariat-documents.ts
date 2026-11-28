@@ -125,27 +125,15 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
               AND organization_id = ${identity.organizationId}
             FOR UPDATE
           ),
-          asset AS (
-            SELECT candidate.id, candidate.file_name, candidate.mime_type, candidate.size_bytes, candidate.sha256
-            FROM v9.file_assets AS candidate
-            WHERE candidate.id = ${attachment.id}::uuid
-              AND candidate.organization_id = ${identity.organizationId}
-              AND candidate.uploaded_by = ${identity.userId}
-              AND candidate.scope_kind = 'organization'
-              AND candidate.status = 'active'
-              AND NOT EXISTS (
-                SELECT 1 FROM v9.secretariat_document_files AS existing
-                WHERE existing.asset_id = candidate.id
-              )
-          ),
           inserted_file AS (
             INSERT INTO v9.secretariat_document_files (
               document_id, revision_no, file_name, mime_type, size_bytes, sha256,
               file_data, asset_id, uploaded_by
             )
-            SELECT parent.id, 1, asset.file_name, asset.mime_type, asset.size_bytes,
-              asset.sha256, NULL, asset.id, ${identity.userId}
-            FROM parent CROSS JOIN asset
+            SELECT parent.id, 1, ${attachment.file_name}, ${attachment.mime_type},
+              ${attachment.size_bytes}, ${attachment.sha256}, NULL,
+              ${attachment.id}::uuid, ${identity.userId}
+            FROM parent
             RETURNING id, document_id, revision_no
           ),
           audit AS (
@@ -161,12 +149,11 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
                 'status', parent.status,
                 'visibility', parent.visibility,
                 'file_attached', true,
-                'file_name', asset.file_name,
-                'file_sha256', asset.sha256
+                'file_name', ${attachment.file_name}::text,
+                'file_sha256', ${attachment.sha256}::text
               )
             FROM parent
             INNER JOIN inserted_file ON inserted_file.document_id = parent.id
-            CROSS JOIN asset
             RETURNING id
           )
           SELECT parent.id::text AS id
