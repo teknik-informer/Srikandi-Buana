@@ -96,7 +96,7 @@ assert.ok(
   printPage.includes('requireIdentity("secretariat:read")') &&
   printPage.includes("identity.organizationId") &&
   printPage.includes('document.status <> \'arsip\'') &&
-  printPage.includes("generated.groups.map") &&
+  printPage.includes("generated.groups.filter") &&
   printPage.includes("document.status === \"draft\"") &&
   printPage.includes("DRAF — BELUM DISAHKAN") &&
   printPage.includes("finalizeSecretariatDocument") &&
@@ -149,7 +149,7 @@ assert.ok(
   "Draft JSON must retain the full template field structure while the print preview suppresses empty fields.",
 );
 
-const sharedInputRules = [...globalStyles.matchAll(/\.sb-input\s*\{([\s\S]*?)\}/g)].map((match) => match[1]);
+const sharedInputRules = [...globalStyles.matchAll(/(^|\\n)\\.sb-input\\s*\\{([\\s\\S]*?)\\}/g)].map((match) => match[2]);
 assert.ok(
   sharedInputRules.length === 2 &&
   sharedInputRules.every((rule) => rule.includes("border-radius: 8px;") && !rule.includes("999px")) &&
