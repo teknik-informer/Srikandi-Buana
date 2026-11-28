@@ -154,7 +154,7 @@ assert.ok(
   sharedInputRules.length === 2 &&
   sharedInputRules.every((rule) => rule.includes("border-radius: 8px;") && !rule.includes("999px")) &&
   globalStyles.includes("textarea.sb-input {") &&
-  globalStyles.includes("min-height: 112px;"),
+  globalStyles.includes("resize: vertical;"),
   "Text controls must stay rectangular at every height; multiline textareas require a usable writing area.",
 );
 
