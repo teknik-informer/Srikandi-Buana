@@ -851,7 +851,7 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
         saved = { id: insertedDocument.id, revision_no: insertedGeneration.revision_no, operation: 'created' };
       }
     } else {
-
+      const result = await sql`
       WITH organization AS (
         SELECT id
         FROM v9.organizations
