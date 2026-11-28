@@ -218,11 +218,11 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
           ${identity.userId}
         FROM inserted_document
         INNER JOIN v9.file_assets AS asset
-          ON asset.id = ${uploadedAsset?.id ?? null}
+          ON asset.id = NULL::uuid
           AND asset.organization_id = ${identity.organizationId}
           AND asset.uploaded_by = ${identity.userId}
           AND asset.status = 'active'
-        WHERE ${Boolean(uploadedAsset)}
+        WHERE false
         RETURNING id, document_id, revision_no
       ),
       audit AS (
