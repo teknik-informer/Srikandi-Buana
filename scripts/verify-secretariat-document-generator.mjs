@@ -130,4 +130,32 @@ assert.ok(
   "Browser printing must isolate the generated A4 sheet and hide the application workspace.",
 );
 
+
+assert.ok(
+  actions.includes("Drafts are intentionally saveable in stages") &&
+  !actions.includes("(field.required && !value)") &&
+  actions.includes("const requiredFieldJson = JSON.stringify(requiredFieldKeys)") &&
+  actions.includes("FROM required_fields AS required") &&
+  actions.includes("field.field_data->>'key' = required.field_key") &&
+  actions.includes("NULLIF(BTRIM(field.field_data->>'value'), '') IS NOT NULL"),
+  "Generated drafts must persist incrementally and only finalize when every required field in the latest revision is complete.",
+);
+
+assert.ok(
+  actions.includes("    }),\n  }));") &&
+  printPage.includes("group.fields.filter((field) => field.value.trim().length > 0)") &&
+  builder.includes("Draf dapat disimpan bertahap") &&
+  builder.includes("aria-required={field.required}"),
+  "Draft JSON must retain the full template field structure while the print preview suppresses empty fields.",
+);
+
+const sharedInputRules = [...globalStyles.matchAll(/\.sb-input\s*\{([\s\S]*?)\}/g)].map((match) => match[1]);
+assert.ok(
+  sharedInputRules.length === 2 &&
+  sharedInputRules.every((rule) => rule.includes("border-radius: 8px;") && !rule.includes("999px")) &&
+  globalStyles.includes("textarea.sb-input {") &&
+  globalStyles.includes("min-height: 112px;"),
+  "Text controls must stay rectangular at every height; multiline textareas require a usable writing area.",
+);
+
 process.stdout.write("Secretariat document generator contract: PASS\\n");
