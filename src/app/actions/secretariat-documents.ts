@@ -180,6 +180,7 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
     } else {
       const sql = getV9Sql();
       const result = await sql`
+
       WITH inserted_document AS (
         INSERT INTO v9.secretariat_documents (
           organization_id, number, title, category, document_date,
@@ -250,7 +251,7 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
       FROM inserted_document
       INNER JOIN audit ON true
     `;
-    created = rowsFromResult<{ id: string }>(result).length === 1;
+      created = rowsFromResult<{ id: string }>(result).length === 1;
     }
   } catch (error) {
     logFailure("secretariat-document-register", error);
@@ -930,6 +931,7 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
       }
     } else {
       const result = await sql`
+
       WITH organization AS (
         SELECT id
         FROM v9.organizations
@@ -997,9 +999,8 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
             document_date = ${documentDate}::date,
             owner_label = ${owner},
             visibility = ${visibility},
-            saved = rowsFromResult<{ id: string; revision_no: number; operation: "created" | "revised" }>(result)[0];
-    }
-  } catch (error) {  status = CASE WHEN document.status = 'final' THEN 'draft' ELSE document.status END,
+            description = ${"Dibuat melalui Generator " + template.name + ". Periksa isi dan kewenangan sebelum finalisasi."},
+            status = CASE WHEN document.status = 'final' THEN 'draft' ELSE document.status END,
             finalized_by = CASE WHEN document.status = 'final' THEN NULL ELSE document.finalized_by END,
             finalized_at = CASE WHEN document.status = 'final' THEN NULL ELSE document.finalized_at END,
             updated_by = ${identity.userId},
@@ -1077,7 +1078,8 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
       INNER JOIN generation ON generation.document_id = next_revision.id
       INNER JOIN audit ON true
     `;
-    saved = rowsFromResult<{ id: string; revision_no: number; operation: "created" | "revised" }>(result)[0];
+      saved = rowsFromResult<{ id: string; revision_no: number; operation: "created" | "revised" }>(result)[0];
+    }
   } catch (error) {
     logFailure("secretariat-document-generator-save", error);
     const message = error instanceof Error ? error.message.toLowerCase() : "";
