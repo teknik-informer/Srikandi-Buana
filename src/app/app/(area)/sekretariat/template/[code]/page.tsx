@@ -727,7 +727,7 @@ export default async function SecretariatTemplateBuilderPage({
               <FileText size={17} className="mt-0.5 text-primary-700" />
               <div>
                 <h2 className="text-[13px] font-semibold text-ink">Isi {template.name.toLowerCase()}</h2>
-                <p className="mt-0.5 text-[10.5px] text-muted">Isi setiap bagian berdasarkan keputusan, data, dan keterangan yang sudah diverifikasi.</p>
+                <p className="mt-0.5 text-[10.5px] text-muted">Draf dapat disimpan bertahap. Kolom bertanda * wajib dilengkapi sebelum finalisasi; isi yang belum tersedia dapat diteruskan pada revisi berikutnya.</p>
               </div>
             </div>
             <div className="space-y-5">
@@ -751,7 +751,7 @@ export default async function SecretariatTemplateBuilderPage({
                             <textarea
                               id={id}
                               name={`field_${field.key}`}
-                              required={field.required}
+                              aria-required={field.required}
                               maxLength={field.maxLength}
                               rows={field.rows ?? 3}
                               defaultValue={defaultValue}
@@ -763,7 +763,7 @@ export default async function SecretariatTemplateBuilderPage({
                               id={id}
                               name={`field_${field.key}`}
                               type={field.type}
-                              required={field.required}
+                              aria-required={field.required}
                               maxLength={field.type === "date" ? undefined : field.maxLength}
                               defaultValue={defaultValue}
                               placeholder={field.placeholder}
