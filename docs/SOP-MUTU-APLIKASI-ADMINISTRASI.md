@@ -3,6 +3,7 @@
 **Kode dokumen:** SB-IT-SOP-001 (usulan)  
 **Versi:** 0.1 — 29 November 2026  
 **Status:** Draf untuk ditinjau dan disahkan pemilik aplikasi  
+**Pembaruan teknis terakhir:** 29 November 2026 — perbaikan idempotensi jurnal draf pada QA branch  
 **Ruang lingkup:** Pengembangan, pengujian, pengoperasian, dan rilis aplikasi administrasi  
 **Catatan standar:** Dokumen ini adalah rancangan SOP teknis internal. Dokumen ini bukan SNI, bukan sertifikat kesesuaian SNI, dan tidak menyatakan bahwa aplikasi telah tersertifikasi oleh lembaga mana pun. Bila kelak diwajibkan standar tertentu, edisi, ruang lingkup, pemetaan kontrol, dan bukti kesesuaiannya harus ditentukan secara terpisah.
 
@@ -175,7 +176,7 @@ Satu fitur dinyatakan lulus hanya bila tersedia:
 | Registrasi dokumen dengan lampiran | Diubah menjadi transaksi berurutan induk lalu lampiran | UAT unggah, simpan metadata, buka/unduh, serta kegagalan parsial |
 | Radius input teks/textarea terlalu bulat pada komponen bersama | CSS bersama telah diseragamkan menjadi radius 8 px | Pemeriksaan visual semua modul pada desktop dan layar kecil |
 | Mutasi stok manual belum menunjukkan kunci idempotensi stabil pada Server Action | Perlu desain dan pengujian lanjutan; jangan menganggap perlindungan klik ganda sebagai idempotensi server | Token operasi stabil, constraint unik, dan uji retry/konkurensi |
-| Kunci idempotensi draf jurnal dibuat server per eksekusi | Perlu evaluasi agar pengiriman ulang permintaan yang sama memakai kunci yang sama | Uji double-submit, retry jaringan, dan duplikasi draf |
+| Kunci idempotensi draf jurnal dibuat server per eksekusi | Perbaikan kode diterapkan: satu kunci per formulir, validasi UUID, indeks unik organisasi, dan pemulihan ke draf yang sudah ada saat retry. Regression contract, TypeScript, build produksi, dan PostgreSQL 16 RLS lulus pada commit QA `ab1b73c9...` | UAT double-submit/retry jaringan dengan akun berwenang tetap diperlukan |
 | Unggah Cloudinary dapat sukses sementara pencatatan metadata aplikasi gagal | Pesan kegagalan dan larangan unggah ulang sudah tersedia; rekonsiliasi orphan asset belum dibuktikan otomatis | Alur rekonsiliasi administratif yang aman dan uji pemulihan |
 | UAT terautentikasi lintas seluruh modul | Belum selesai | Matriks role-based UAT, hasil persistensi, akses negatif, dan bukti setiap modul |
 | Review keamanan independen dan penerimaan produksi | Belum selesai | Review independen, daftar risiko tertutup, dan persetujuan produksi terpisah |
