@@ -7,6 +7,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
 
 const templates = read("src/lib/secretariat-templates.ts");
+const db = read("src/lib/db.ts");
+const meetings = read("src/app/actions/secretariat-meetings.ts");
 const builder = read("src/app/app/(area)/sekretariat/template/[code]/page.tsx");
 const templateIndex = read("src/app/app/(area)/sekretariat/template/page.tsx");
 const actions = read("src/app/actions/secretariat-documents.ts");
@@ -156,6 +158,42 @@ assert.ok(
   globalStyles.includes("textarea.sb-input {") &&
   globalStyles.includes("resize: vertical;"),
   "Text controls must stay rectangular at every height; multiline textareas require a usable writing area.",
+);
+
+
+assert.ok(
+  db.includes("export async function runV9Transaction") &&
+  db.includes("raw.transaction([contextQuery, ...buildQueries(raw)])") &&
+  db.includes("return (results as unknown[]).slice(1)"),
+  "Multi-statement workflows must retain the same transaction-local authenticated request context and commit atomically.",
+);
+
+const generatedSave = actions.slice(actions.indexOf("export async function saveGeneratedSecretariatDocument"));
+const newGeneratedPath = generatedSave.slice(generatedSave.indexOf("if (!documentId) {"), generatedSave.indexOf("} else {", generatedSave.indexOf("if (!documentId) {")));
+assert.ok(
+  newGeneratedPath.includes("runV9Transaction") &&
+  newGeneratedPath.indexOf("INSERT INTO v9.secretariat_documents") < newGeneratedPath.indexOf("transactionSql`", newGeneratedPath.indexOf("transactionSql`") + 1) &&
+  newGeneratedPath.indexOf("INSERT INTO v9.secretariat_document_generations") > newGeneratedPath.indexOf("transactionSql`", newGeneratedPath.indexOf("transactionSql`") + 1),
+  "A new generated document parent must be inserted before its RLS-protected generation child in one transaction.",
+);
+
+const registerStart = actions.indexOf("export async function registerSecretariatDocument");
+const registerEnd = actions.indexOf("export async function updateSecretariatDocument", registerStart);
+const registerAction = actions.slice(registerStart, registerEnd);
+assert.ok(
+  registerAction.includes("if (uploadedAsset)") &&
+  registerAction.includes("runV9Transaction") &&
+  registerAction.indexOf("INSERT INTO v9.secretariat_documents") < registerAction.indexOf("INSERT INTO v9.secretariat_document_files"),
+  "A newly registered document with an attachment must create the parent before its RLS-protected file row.",
+);
+
+const meetingStart = meetings.indexOf("export async function createSecretariatMeeting");
+const meetingEnd = meetings.indexOf("export async function updateSecretariatMeetingStatus", meetingStart);
+const meetingAction = meetings.slice(meetingStart, meetingEnd);
+assert.ok(
+  meetingAction.includes("runV9Transaction") &&
+  meetingAction.indexOf("INSERT INTO v9.secretariat_meetings") < meetingAction.indexOf("INSERT INTO v9.secretariat_minutes"),
+  "A meeting parent must exist before its RLS-protected initial minutes row is inserted.",
 );
 
 process.stdout.write("Secretariat document generator contract: PASS\\n");
