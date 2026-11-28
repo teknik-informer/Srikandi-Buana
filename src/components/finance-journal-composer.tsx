@@ -65,6 +65,7 @@ export function FinanceJournalComposer({
   accounts,
   budgets,
   initialJournal,
+  idempotencyKey,
 }: {
   accounts: FinanceAccountOption[];
   budgets: FinanceBudgetOption[];
