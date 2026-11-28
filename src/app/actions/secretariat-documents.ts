@@ -360,11 +360,47 @@ export async function finalizeSecretariatDocument(formData: FormData): Promise<v
   const id = String(formData.get("document_id") ?? "").trim();
   if (!validUuid(id)) redirect("/app/sekretariat/dokumen?result=invalid");
 
+  const sql = getV9Sql();
+  let requiredFieldKeys: string[] = [];
+  let generatedTemplateCode: string | null = null;
+  try {
+    const documentResult = await sql`
+      SELECT document.status, latest_generation.template_code
+      FROM v9.secretariat_documents AS document
+      LEFT JOIN LATERAL (
+        SELECT generation.template_code
+        FROM v9.secretariat_document_generations AS generation
+        WHERE generation.document_id = document.id
+        ORDER BY generation.revision_no DESC
+        LIMIT 1
+      ) AS latest_generation ON true
+      WHERE document.id = ${id}
+        AND document.organization_id = ${identity.organizationId}
+      LIMIT 1
+    `;
+    const document = rowsFromResult<{status:string; template_code:string|null}>(documentResult)[0];
+    if (!document || document.status !== "draft") {
+      redirect(`/app/sekretariat/dokumen/${id}/cetak?result=not-ready`);
+    }
+    generatedTemplateCode = document.template_code;
+    if (generatedTemplateCode) {
+      const template = getSecretariatTemplate(generatedTemplateCode);
+      if (!template) redirect(`/app/sekretariat/dokumen/${id}/cetak?result=not-ready`);
+      requiredFieldKeys = template.fields.filter((field) => field.required).map((field) => field.key);
+    }
+  } catch (error) {
+    logFailure("secretariat-document-finalize-preflight", error);
+    redirect(`/app/sekretariat/dokumen/${id}/cetak?result=error`);
+  }
+
+  const requiredFieldJson = JSON.stringify(requiredFieldKeys);
   let finalized = false;
   try {
-    const sql = getV9Sql();
     const result = await sql`
-      WITH target AS (
+      WITH required_fields AS (
+        SELECT jsonb_array_elements_text(${requiredFieldJson}::jsonb) AS field_key
+      ),
+      target AS (
         UPDATE v9.secretariat_documents AS document
         SET
           status = 'final',
@@ -375,6 +411,29 @@ export async function finalizeSecretariatDocument(formData: FormData): Promise<v
         WHERE document.id = ${id}
           AND document.organization_id = ${identity.organizationId}
           AND document.status = 'draft'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM required_fields AS required
+            WHERE NOT EXISTS (
+              SELECT 1
+              FROM v9.secretariat_document_generations AS generation
+              CROSS JOIN LATERAL jsonb_array_elements(
+                COALESCE(generation.content_json->'groups', '[]'::jsonb)
+              ) AS section(group_data)
+              CROSS JOIN LATERAL jsonb_array_elements(
+                COALESCE(section.group_data->'fields', '[]'::jsonb)
+              ) AS field(field_data)
+              WHERE generation.document_id = document.id
+                AND generation.template_code = ${generatedTemplateCode}
+                AND generation.revision_no = (
+                  SELECT max(latest.revision_no)
+                  FROM v9.secretariat_document_generations AS latest
+                  WHERE latest.document_id = document.id
+                )
+                AND field.field_data->>'key' = required.field_key
+                AND NULLIF(BTRIM(field.field_data->>'value'), '') IS NOT NULL
+            )
+          )
           AND (
             EXISTS (
               SELECT 1 FROM v9.secretariat_document_files AS file
@@ -635,7 +694,9 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
       ? raw.replace(/\r\n?/g, "\n").trim()
       : raw.trim().replace(/\s+/g, " ");
 
-    if ((field.required && !value) || value.length > field.maxLength) {
+    // Drafts are intentionally saveable in stages. Required fields are enforced
+    // at finalization, so users never lose partial work while preparing a document.
+    if (value.length > field.maxLength) {
       redirect(`/app/sekretariat/template/${template.code}?result=invalid`);
     }
     if (field.type === "date" && value && !validDate(value)) {
@@ -660,8 +721,8 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
         value: values.get(key) ?? "",
         type: definition.type,
       };
-    }).filter((field) => field.value !== ""),
-  })).filter((section) => section.fields.length > 0);
+    }),
+  }));
 
   let organization: { legal_name: string; short_name: string; address: string | null } | undefined;
   try {
