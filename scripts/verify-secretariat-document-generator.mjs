@@ -149,7 +149,7 @@ assert.ok(
   "Draft JSON must retain the full template field structure while the print preview suppresses empty fields.",
 );
 
-const sharedInputRules = [...globalStyles.matchAll(/(^|\\n)\\.sb-input\\s*\\{([\\s\\S]*?)\\}/g)].map((match) => match[2]);
+const sharedInputRules = globalStyles.split("\n.sb-input {").slice(1).map((rule) => rule.slice(0, rule.indexOf("\n}")));
 assert.ok(
   sharedInputRules.length === 2 &&
   sharedInputRules.every((rule) => rule.includes("border-radius: 8px;") && !rule.includes("999px")) &&
