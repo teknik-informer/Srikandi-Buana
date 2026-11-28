@@ -1,6 +1,5 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { COA } from "@/data/coa";
@@ -600,6 +599,7 @@ export async function createFinanceJournalDraft(formData: FormData): Promise<voi
   const budgetId = String(formData.get("budget_id") ?? "").trim();
   if (budgetId && !validUuid(budgetId)) redirect(financePath("invalid-budget"));
   const sourceReference = normalize(String(formData.get("source_reference") ?? ""));
+  const idempotencyKey = String(formData.get("idempotency_key") ?? "").trim();
   const linesText = String(formData.get("lines_json") ?? "[]");
   let lines: { line_number: number; account_id: string; debit: number; credit: number; memo?: string }[];
 
@@ -617,6 +617,7 @@ export async function createFinanceJournalDraft(formData: FormData): Promise<voi
     description.length < 3 || description.length > 500 ||
     !SOURCES.includes(sourceType as (typeof SOURCES)[number]) ||
     sourceReference.length > 160 ||
+    !validUuid(idempotencyKey) ||
     lines.length < 2 || lines.length > 100 || linesText.length > 40000 ||
     lines.some((line) => {
       if (!line || !validUuid(String(line.account_id ?? ""))) return true;
@@ -634,10 +635,9 @@ export async function createFinanceJournalDraft(formData: FormData): Promise<voi
     redirect(financePath("invalid-lines"));
   }
 
-  const idempotencyKey = randomUUID();
   let created: MutationRow | undefined;
+  const sql = getV9Sql();
   try {
-    const sql = getV9Sql();
     const result = await sql`
       WITH input AS MATERIALIZED (
         SELECT item.line_number, item.account_id, item.debit, item.credit, item.memo
@@ -761,6 +761,24 @@ export async function createFinanceJournalDraft(formData: FormData): Promise<voi
     created = rowsFromResult<MutationRow>(result)[0];
   } catch (reason) {
     fail("finance-journal-create", reason);
+    let existing: MutationRow | undefined;
+    try {
+      const recovered = await sql`
+        SELECT id::text AS id, reference_no
+        FROM v9.finance_journals
+        WHERE organization_id = ${identity.organizationId}
+          AND created_by = ${identity.userId}
+          AND idempotency_key = ${idempotencyKey}
+        LIMIT 1
+      `;
+      existing = rowsFromResult<MutationRow>(recovered)[0];
+    } catch (recoveryReason) {
+      fail("finance-journal-idempotency-recovery", recoveryReason);
+    }
+    if (existing) {
+      refreshFinance();
+      redirect(financePath("journal-created", existing.id));
+    }
     redirect(financePath("error"));
   }
 
