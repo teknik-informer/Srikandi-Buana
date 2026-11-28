@@ -363,6 +363,7 @@ export async function finalizeSecretariatDocument(formData: FormData): Promise<v
   const sql = getV9Sql();
   let requiredFieldKeys: string[] = [];
   let generatedTemplateCode: string | null = null;
+  let preflightValid = false;
   try {
     const documentResult = await sql`
       SELECT document.status, latest_generation.template_code
@@ -379,19 +380,23 @@ export async function finalizeSecretariatDocument(formData: FormData): Promise<v
       LIMIT 1
     `;
     const document = rowsFromResult<{status:string; template_code:string|null}>(documentResult)[0];
-    if (!document || document.status !== "draft") {
-      redirect(`/app/sekretariat/dokumen/${id}/cetak?result=not-ready`);
-    }
-    generatedTemplateCode = document.template_code;
-    if (generatedTemplateCode) {
-      const template = getSecretariatTemplate(generatedTemplateCode);
-      if (!template) redirect(`/app/sekretariat/dokumen/${id}/cetak?result=not-ready`);
-      requiredFieldKeys = template.fields.filter((field) => field.required).map((field) => field.key);
+    if (document?.status === "draft") {
+      generatedTemplateCode = document.template_code;
+      if (!generatedTemplateCode) {
+        preflightValid = true;
+      } else {
+        const template = getSecretariatTemplate(generatedTemplateCode);
+        if (template) {
+          requiredFieldKeys = template.fields.filter((field) => field.required).map((field) => field.key);
+          preflightValid = true;
+        }
+      }
     }
   } catch (error) {
     logFailure("secretariat-document-finalize-preflight", error);
     redirect(`/app/sekretariat/dokumen/${id}/cetak?result=error`);
   }
+  if (!preflightValid) redirect(`/app/sekretariat/dokumen/${id}/cetak?result=not-ready`);
 
   const requiredFieldJson = JSON.stringify(requiredFieldKeys);
   let finalized = false;
@@ -483,7 +488,7 @@ export async function finalizeSecretariatDocument(formData: FormData): Promise<v
     redirect("/app/sekretariat/dokumen?result=error");
   }
 
-  if (!finalized) redirect("/app/sekretariat/dokumen?result=not-ready");
+  if (!finalized) redirect(`/app/sekretariat/dokumen/${id}/cetak?result=incomplete`);
   revalidatePath("/app/sekretariat/dokumen");
   revalidatePath("/dokumen");
   redirect("/app/sekretariat/dokumen?result=finalized");
