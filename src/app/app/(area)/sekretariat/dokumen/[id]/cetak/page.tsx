@@ -93,6 +93,7 @@ export default async function SecretariatGeneratedDocumentPage({
   const notices: Record<string, string> = {
     created: "Draf hasil generator berhasil disimpan. Periksa naskah di bawah, cetak bila diperlukan, lalu finalkan setelah disetujui.",
     revised: "Revisi isi tersimpan sebagai versi baru. Dokumen kembali ke status draf untuk pemeriksaan ulang.",
+    incomplete: "Draf tersimpan, tetapi belum dapat difinalkan. Lengkapi semua kolom bertanda wajib melalui Perbaiki / buat revisi, lalu periksa kembali.",
   };
 
   return (
@@ -205,11 +206,11 @@ export default async function SecretariatGeneratedDocumentPage({
         </div>
 
         <div className="mt-7 space-y-5 text-[11.5px] leading-[1.7] text-black">
-          {generated.groups.map((group, index) => (
+          {generated.groups.filter((group) => group.fields.some((field) => field.value.trim().length > 0)).map((group, index) => (
             <section key={group.title}>
               <h3 className="mb-2 text-[11.5px] font-bold">{group.title}</h3>
               <div className="space-y-2.5">
-                {group.fields.map((field) => (
+                {group.fields.filter((field) => field.value.trim().length > 0).map((field) => (
                   <div key={field.key} className={field.type === "textarea" ? "space-y-1" : "grid gap-2 sm:grid-cols-[170px_1fr]"}>
                     <div className="font-semibold">{field.label}</div>
                     <div className="whitespace-pre-wrap break-words">{displayValue(field.value, field.type)}</div>
