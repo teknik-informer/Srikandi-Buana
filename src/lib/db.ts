@@ -104,6 +104,32 @@ export function getV9Sql(): V9Sql {
   return contextualSql(getRawV9Sql(), sessionContext);
 }
 
+/**
+ * Runs sequential SQL statements with one transaction-local request context.
+ * Use this when an RLS policy must inspect a parent row created earlier in the
+ * same logical operation. The transaction commits all statements or none.
+ */
+export async function runV9Transaction(
+  buildQueries: (sql: V9Sql) => ReturnType<V9Sql>[],
+): Promise<unknown[]> {
+  const raw = getRawV9Sql();
+  const context = await sessionContext();
+  const contextQuery = raw`
+    SELECT
+      set_config('v9.session_token_hash', ${context.sessionTokenHash ?? ""}, true),
+      set_config('v9.auth_flow', ${context.authFlow ?? ""}, true),
+      set_config('v9.login_email', ${context.loginEmail ?? ""}, true),
+      set_config('v9.login_subject_hash', ${context.loginSubjectHash ?? ""}, true),
+      set_config('v9.login_ip_hash', ${context.loginIpHash ?? ""}, true),
+      set_config('v9.login_user_id', ${context.loginUserId ?? ""}, true),
+      set_config('v9.share_token_hash', ${context.shareTokenHash ?? ""}, true),
+      set_config('v9.public_interest_name', ${context.publicInterestName ?? ""}, true),
+      set_config('v9.public_interest_phone', ${context.publicInterestPhone ?? ""}, true)
+  `;
+  const results = await raw.transaction([contextQuery, ...buildQueries(raw)]);
+  return (results as unknown[]).slice(1);
+}
+
 /** Pre-authentication query scope used only by the email/password login flow. */
 export function getV9LoginSql(context: V9LoginContext): V9Sql {
   return contextualSql(getRawV9Sql(), async () => ({
