@@ -1,10 +1,10 @@
 "use server";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { can, requireIdentity } from "@/lib/session";
-import { getV9Sql, rowsFromResult } from "@/lib/db";
+import { getV9Sql, rowsFromResult, runV9Transaction } from "@/lib/db";
 import { getSecretariatTemplate } from "@/lib/secretariat-templates";
 
 const CATEGORIES = ["SK", "Laporan", "SOP", "Surat", "Notulen", "Publikasi"] as const;
@@ -775,7 +775,83 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
 
   let saved: { id: string; revision_no: number; operation: "created" | "revised" } | undefined;
   try {
-    const result = await sql`
+    if (!documentId) {
+      const newDocumentId = randomUUID();
+      const [documentResult, generationResult] = await runV9Transaction((transactionSql) => [
+        transactionSql`
+          WITH organization AS (
+            SELECT id FROM v9.organizations
+            WHERE id = ${identity.organizationId} AND status = 'active'
+          )
+          INSERT INTO v9.secretariat_documents (
+            id, organization_id, number, title, category, document_date,
+            owner_label, visibility, status, description,
+            source_meeting_id, source_minutes_id, source_letter_id,
+            source_field_activity_id, source_field_program_id, source_field_key,
+            created_by, updated_by
+          )
+          SELECT
+            ${newDocumentId}::uuid, organization.id, NULLIF(${number}, ''), ${title},
+            ${template.category}, ${documentDate}::date, ${owner}, ${visibility}, 'draft',
+            ${'Dibuat melalui Generator ' + template.name + '. Periksa isi dan kewenangan sebelum finalisasi.'},
+            NULLIF(${sourceMeetingId}, '')::uuid, NULLIF(${sourceMinutesId}, '')::uuid,
+            NULLIF(${sourceLetterId}, '')::uuid, NULLIF(${sourceFieldActivityId}, '')::uuid,
+            NULLIF(${sourceFieldProgramId}, '')::uuid, ${resolvedSourceFieldKey},
+            ${identity.userId}, ${identity.userId}
+          FROM organization
+          RETURNING id::text AS id, reference_no, organization_id, title, number, category, visibility, status
+        `,
+        transactionSql`
+          WITH parent AS (
+            SELECT id, organization_id, reference_no, title, number, category, visibility, status
+            FROM v9.secretariat_documents
+            WHERE id = ${newDocumentId}::uuid
+              AND organization_id = ${identity.organizationId}
+            FOR UPDATE
+          ),
+          generation AS (
+            INSERT INTO v9.secretariat_document_generations (
+              document_id, revision_no, template_code, content_json, content_sha256, created_by
+            )
+            SELECT id, 1, ${template.code}, ${contentJson}::jsonb, ${contentSha256}, ${identity.userId}
+            FROM parent
+            RETURNING id, document_id, revision_no
+          ),
+          audit AS (
+            INSERT INTO v9.audit_events (
+              organization_id, actor_user_id, action, entity_type, entity_id, before_state, after_state
+            )
+            SELECT
+              parent.organization_id, ${identity.userId}, 'secretariat_document.generated',
+              'secretariat_document', parent.id::text, NULL,
+              jsonb_build_object(
+                'reference_no', parent.reference_no,
+                'template_code', ${template.code}::text,
+                'template_name', ${template.name}::text,
+                'title', parent.title,
+                'revision_no', generation.revision_no,
+                'content_sha256', ${contentSha256}::text,
+                'status', parent.status,
+                'source_reference', ${sourceReference}::text,
+                'source_field_key', ${resolvedSourceFieldKey}::text
+              )
+            FROM parent
+            INNER JOIN generation ON generation.document_id = parent.id
+            RETURNING id
+          )
+          SELECT parent.id::text AS id, generation.revision_no, 'created'::text AS operation
+          FROM parent
+          INNER JOIN generation ON generation.document_id = parent.id
+          INNER JOIN audit ON true
+        `
+      ]);
+      const insertedDocument = rowsFromResult<{ id: string }>(documentResult)[0];
+      const insertedGeneration = rowsFromResult<{ id: string; revision_no: number; operation: 'created' | 'revised' }>(generationResult)[0];
+      if (insertedDocument && insertedGeneration) {
+        saved = { id: insertedDocument.id, revision_no: insertedGeneration.revision_no, operation: 'created' };
+      }
+    } else {
+
       WITH organization AS (
         SELECT id
         FROM v9.organizations
@@ -843,8 +919,9 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
             document_date = ${documentDate}::date,
             owner_label = ${owner},
             visibility = ${visibility},
-            description = ${"Dibuat melalui Generator " + template.name + ". Periksa isi dan kewenangan sebelum finalisasi."},
-            status = CASE WHEN document.status = 'final' THEN 'draft' ELSE document.status END,
+            saved = rowsFromResult<{ id: string; revision_no: number; operation: "created" | "revised" }>(result)[0];
+    }
+  } catch (error) {  status = CASE WHEN document.status = 'final' THEN 'draft' ELSE document.status END,
             finalized_by = CASE WHEN document.status = 'final' THEN NULL ELSE document.finalized_by END,
             finalized_at = CASE WHEN document.status = 'final' THEN NULL ELSE document.finalized_at END,
             updated_by = ${identity.userId},
