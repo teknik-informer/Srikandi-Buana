@@ -126,16 +126,16 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
             FOR UPDATE
           ),
           asset AS (
-            SELECT id, file_name, mime_type, size_bytes, sha256
-            FROM v9.file_assets
-            WHERE id = ${attachment.id}::uuid
-              AND organization_id = ${identity.organizationId}
-              AND uploaded_by = ${identity.userId}
-              AND scope_kind = 'organization'
-              AND status = 'active'
+            SELECT candidate.id, candidate.file_name, candidate.mime_type, candidate.size_bytes, candidate.sha256
+            FROM v9.file_assets AS candidate
+            WHERE candidate.id = ${attachment.id}::uuid
+              AND candidate.organization_id = ${identity.organizationId}
+              AND candidate.uploaded_by = ${identity.userId}
+              AND candidate.scope_kind = 'organization'
+              AND candidate.status = 'active'
               AND NOT EXISTS (
                 SELECT 1 FROM v9.secretariat_document_files AS existing
-                WHERE existing.asset_id = v9.file_assets.id
+                WHERE existing.asset_id = candidate.id
               )
           ),
           inserted_file AS (
@@ -180,8 +180,6 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
     } else {
       const sql = getV9Sql();
       const result = await sql`
-    const sql = getV9Sql();
-    const result = await sql`
       WITH inserted_document AS (
         INSERT INTO v9.secretariat_documents (
           organization_id, number, title, category, document_date,
