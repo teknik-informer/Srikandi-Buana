@@ -203,11 +203,7 @@ body {
   color: var(--sb-ink);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
-.sb-input:is(input, select) {
-  min-height: 40px;
-}
 textarea.sb-input {
-  min-height: 112px;
   padding-block: 10px;
   line-height: 1.55;
   resize: vertical;
@@ -354,11 +350,7 @@ textarea.sb-input {
   color: var(--sb-ink);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
-.sb-input:is(input, select) {
-  min-height: 40px;
-}
 textarea.sb-input {
-  min-height: 112px;
   padding-block: 10px;
   line-height: 1.55;
   resize: vertical;
