@@ -69,6 +69,7 @@ export function FinanceJournalComposer({
   accounts: FinanceAccountOption[];
   budgets: FinanceBudgetOption[];
   initialJournal?: FinanceJournalDraft;
+  idempotencyKey?: string;
 }) {
   const [lines, setLines] = useState<DraftLine[]>(() =>
     initialJournal?.lines.map((line) => ({
@@ -140,6 +141,7 @@ export function FinanceJournalComposer({
   return (
     <form action={formAction} className="grid gap-4 p-4">
       {initialJournal ? <input type="hidden" name="journal_id" value={initialJournal.id} /> : null}
+      {!editing && idempotencyKey ? <input type="hidden" name="idempotency_key" value={idempotencyKey} /> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="journal-date" className="mb-1 block text-[11px] font-semibold text-ink2">Tanggal jurnal</label>
