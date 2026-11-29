@@ -26,6 +26,8 @@ DECLARE
   policy_table_count integer;
   no_policy_tables text[];
   migration_checksum text;
+  runtime_role_oid oid;
+  migration_role_oid oid;
 BEGIN
   SELECT count(*),
          count(*) FILTER (WHERE c.relrowsecurity),
@@ -132,6 +134,15 @@ BEGIN
     RAISE EXCEPTION 'Tenant-scoped field application identity migration checksum is missing or unexpected; found %.', migration_checksum;
   END IF;
 
+  SELECT checksum INTO migration_checksum
+  FROM v9.schema_migrations
+  WHERE name = '0049_v9_default_privilege_hardening.sql';
+
+  IF migration_checksum IS DISTINCT FROM
+     'sha256:v9-default-privilege-hardening-20261129' THEN
+    RAISE EXCEPTION 'V9 default privilege hardening migration checksum is missing or unexpected; found %.', migration_checksum;
+  END IF;
+
   IF to_regprocedure('v9._account_row_visible(uuid)') IS NOT NULL
      OR to_regprocedure('v9._community_membership_visible(uuid)') IS NOT NULL
      OR to_regprocedure('v9._community_person_visible(uuid)') IS NOT NULL THEN
@@ -141,6 +152,52 @@ BEGIN
   IF owned_by_runtime <> 0 OR runtime_superuser OR runtime_bypass
      OR runtime_create_role OR runtime_create_db OR owner_member THEN
     RAISE EXCEPTION 'Runtime role has owner/privilege escalation capability.';
+  END IF;
+
+  SELECT oid INTO runtime_role_oid FROM pg_roles WHERE rolname = 'v9_app';
+  SELECT oid INTO migration_role_oid FROM pg_roles WHERE rolname = current_user;
+
+  IF has_table_privilege('v9_app', 'v9.bootstrap_state', 'SELECT')
+     OR has_table_privilege('v9_app', 'v9.bootstrap_state', 'INSERT')
+     OR has_table_privilege('v9_app', 'v9.bootstrap_state', 'UPDATE')
+     OR has_table_privilege('v9_app', 'v9.bootstrap_state', 'DELETE')
+     OR has_table_privilege('v9_app', 'v9.bootstrap_state', 'TRUNCATE')
+     OR has_table_privilege('v9.schema_migrations', 'SELECT')
+     OR has_table_privilege('v9.schema_migrations', 'INSERT')
+     OR has_table_privilege('v9.schema_migrations', 'UPDATE')
+     OR has_table_privilege('v9.schema_migrations', 'DELETE')
+     OR has_table_privilege('v9.schema_migrations', 'TRUNCATE') THEN
+    RAISE EXCEPTION 'v9_app must have no direct privileges on default-deny system tables.';
+  END IF;
+
+  IF NOT has_table_privilege('v9_app', 'v9.organizations', 'SELECT')
+     OR NOT has_table_privilege('v9_app', 'v9.memberships', 'SELECT')
+     OR NOT has_table_privilege('v9_app', 'v9.finance_journals', 'INSERT')
+     OR NOT has_table_privilege('v9_app', 'v9.finance_journals', 'UPDATE') THEN
+    RAISE EXCEPTION 'The hardening migration must preserve reviewed operational runtime grants.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_default_acl AS defaults
+    LEFT JOIN pg_namespace AS schema_namespace
+      ON schema_namespace.oid = defaults.defaclnamespace
+    CROSS JOIN LATERAL aclexplode(defaults.defaclacl) AS acl
+    WHERE defaults.defaclrole = migration_role_oid
+      AND (
+        (defaults.defaclobjtype = 'r'
+          AND schema_namespace.nspname = 'v9'
+          AND acl.grantee = runtime_role_oid)
+        OR
+        (defaults.defaclobjtype = 'S'
+          AND schema_namespace.nspname = 'v9'
+          AND acl.grantee = runtime_role_oid)
+        OR
+        (defaults.defaclobjtype = 'f'
+          AND acl.grantee IN (0, runtime_role_oid))
+      )
+  ) THEN
+    RAISE EXCEPTION 'Future V9 objects still have automatic runtime or PUBLIC grants.';
   END IF;
 
   IF view_count <> 0 OR sequence_count <> 21 THEN
