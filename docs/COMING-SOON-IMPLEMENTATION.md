@@ -32,7 +32,7 @@ Label pengunci tetap dipertahankan dengan sengaja sampai implementasinya tersedi
 
 - Keuangan: rekonsiliasi/import mutasi bank, invoice/piutang-utang, jurnal penutup/pengesahan tahunan, refund, posting POS otomatis. Memerlukan desain transaksi, idempotency, jurnal pembalikan dan uji saldo/stok.
 - Bidang: Form Builder, relasi dokumen, anggaran/realisasi formal; editor struktural unit/role/status belum dibuat (editor nama/mandat sudah tersedia).
-- Studio: CMS halaman/revisi, widget layout, toggle submodul, template/cloning, editor tata kelola, workflow builder, approval/rollback rilis, density per aplikasi.
+- Studio: CMS halaman/revisi, widget layout, toggle submodul, template/cloning, editor tata kelola, workflow builder, approval/rollback rilis.
 - Portal eksternal: registry grant dataset dan pembuktian batas akses penerima.
 
 Dokumen ini bukan klaim seluruh coming soon sudah selesai. Tidak ada migrasi, grant, alias, environment atau deployment Production yang diubah dalam pekerjaan ini.
@@ -49,3 +49,7 @@ Dokumen ini bukan klaim seluruh coming soon sudah selesai. Tidak ada migrasi, gr
 ## Smoke test build lokal
 
 Server `next start` dijalankan dari hasil production build, lalu dihentikan setelah pengujian. `/masuk` memberikan HTTP 200 dan mereferensikan font media lokal. Tanpa cookie, `/app/notifikasi`, `/app/keuangan/pengaturan`, dan `/app/bidang/pertanian/pengaturan` memberikan HTTP 307 ke `/masuk`. Ini hanya membuktikan rendering halaman masuk dan guard anonim, bukan keberhasilan alur terautentikasi. Lingkungan lokal tidak memiliki koneksi Neon; beberapa public data menggunakan fallback yang tercatat di log. Tidak disajikan sebagai Preview operasional siap pakai.
+
+## Penyelesaian tambahan: kepadatan per aplikasi
+
+Density tabel/kontrol standar per aplikasi kini tersedia di Design & Theme dengan penyimpanan internal organization-scoped pada system_settings, admin-only, revision check dan audit atomik. Lihat docs/WORKSPACE-DENSITY.md untuk lingkup, tes dan batas UAT. Tidak memerlukan migrasi baru dan tidak mengklaim builder lain selesai.

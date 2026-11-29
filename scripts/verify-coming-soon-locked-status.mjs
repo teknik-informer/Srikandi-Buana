@@ -50,7 +50,7 @@ for (const [name, source, marker] of [
   ["Organization Studio", organization, "Editor tata kelola"],
   ["Workflow Studio", workflow, "Workflow Builder"],
   ["Release Studio", release, "Approval & rollback"],
-  ["Theme Manager", theme, "Density per aplikasi"],
+
 ]) {
   assert.match(source, /ComingSoonBadge/, name + " must show a coming-soon marker");
   assert.ok(source.includes(marker), name + " must identify the unfinished capability");
@@ -59,6 +59,10 @@ assert.match(studio, /comingSoon: "CMS halaman & revisi"/);
 assert.match(studio, /comingSoon: "Widget Layout"/);
 assert.match(studio, /comingSoon: "Workflow Editor"/);
 assert.match(studio, /status: "Theme Manager aktif"/);
+assert.match(theme, /WorkspaceDensityEditor/);
+assert.match(theme, /getWorkspaceDensity\(identity.organizationId\)/);
+assert.doesNotMatch(theme, /ComingSoonBadge/);
+assert.doesNotMatch(studio, /comingSoon: "Density per aplikasi"/);
 assert.doesNotMatch(studio, /Editor preset dan penyimpanan tema belum aktif/);
 
 assert.match(portal, /ComingSoonBadge/);

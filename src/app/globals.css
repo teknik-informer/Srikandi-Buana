@@ -731,3 +731,31 @@ body {
   .doc-sheet:has(.doc-endorsement) .doc-addressee { margin: 5mm 0; }
   .doc-sheet:has(.doc-endorsement) .doc-prose { margin: 2.5mm 0; }
 }
+
+/* Organization-scoped workspace density. Screen-only: document/print metrics
+   remain authoritative. Nested previews reset variables at their own boundary. */
+@media screen {
+  [data-workspace-density] {
+    --density-th-y: 9px; --density-td-y: 10px;
+    --density-control-y: 9px; --density-control-min: 0px;
+  }
+  [data-workspace-density="compact"] {
+    --density-th-y: 6px; --density-td-y: 6px;
+    --density-control-y: 6px; --density-control-min: 36px;
+  }
+  [data-workspace-density="comfortable"] {
+    --density-th-y: 14px; --density-td-y: 14px;
+    --density-control-y: 12px; --density-control-min: 48px;
+  }
+  [data-workspace-density] .sb-table th { padding-top: var(--density-th-y); padding-bottom: var(--density-th-y); }
+  [data-workspace-density] .sb-table td { padding-top: var(--density-td-y); padding-bottom: var(--density-td-y); }
+  [data-workspace-density] .sb-input:not(textarea),
+  [data-workspace-density] .sb-btn {
+    padding-top: var(--density-control-y); padding-bottom: var(--density-control-y);
+    min-height: var(--density-control-min);
+  }
+}
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+  [data-workspace-density] .sb-input:not(textarea),
+  [data-workspace-density] .sb-btn { min-height: max(44px, var(--density-control-min)); }
+}

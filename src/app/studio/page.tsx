@@ -61,9 +61,8 @@ const BUILDERS = [
   {
     name: "Design & Theme",
     href: "/studio/tema",
-    description: "Preset, palet, radius, penyimpanan tema organisasi, dan audit perubahan telah aktif. Density per aplikasi belum tersedia.",
+    description: "Preset, palet, radius, dan kepadatan tabel/kontrol per aplikasi disimpan untuk organisasi dengan audit perubahan.",
     status: "Theme Manager aktif",
-    comingSoon: "Density per aplikasi",
     icon: <Palette size={16} />,
   },
   {

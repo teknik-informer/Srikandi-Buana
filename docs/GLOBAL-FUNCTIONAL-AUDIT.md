@@ -108,3 +108,9 @@ Bagian ini memperbarui temuan historis di atas; jangan membaca kesimpulan tabel 
 - Setelah perubahan modal, seluruh 19 suite `test:*` yang sudah ada, build dan typecheck dijalankan ulang: **PASS**. Kedua suite baru juga PASS. Tidak ada email nyata atau migrasi remote dijalankan dalam remediasi ini.
 
 **Status yang tetap terbuka:** authenticated UAT Preview, kelengkapan skema/grants/policy fitur pada target, pengujian Gmail nyata, kapasitas/scheduler email dan backlog coming-soon. Perbaikan ini tidak menyelesaikan semua fitur yang belum diimplementasikan dalam matriks di atas.
+
+## Penyelesaian tambahan tanpa akses database remote
+
+Density per aplikasi kini diimplementasikan untuk tabel/kontrol standar pada workspace autentikasi dan Studio. Pengaturan organization-scoped memakai system_settings yang sudah ada, tiga preset, admin-only, revision guard dan audit atomik. Pratinjau, reset eksplisit, fallback/error state, target sentuh mobile dan isolasi print diuji. Lihat `docs/WORKSPACE-DENSITY.md`. Dengan demikian density tidak lagi termasuk backlog implementasi dalam matriks historis di atas; persistensi pada target/akun nyata tetap belum UAT.
+
+Regresi lokal setelah penambahan ini: seluruh 23 script `test:*` pada package.json, typecheck, build, tes keamanan/atomicity migrasi terpisah dan diff whitespace check lulus. Tidak ada remote SQL/migrasi/email/Production yang dijalankan untuk perubahan density. Keberhasilan lokal tidak menyelesaikan blocker migrasi fitur lain atau memastikan Neon RLS target menerima setting tersebut.

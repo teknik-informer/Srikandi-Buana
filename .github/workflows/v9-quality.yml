@@ -89,6 +89,9 @@ jobs:
       - name: Approved Preview migration atomicity and safety
         run: node scripts/test-approved-preview-migration.mjs
 
+      - name: Workspace density settings and tenant isolation
+        run: npm run test:workspace-density
+
       - name: TypeScript validation
         run: npm run typecheck
 
@@ -107,5 +110,6 @@ jobs:
           npm run test:email-studio-responsive
           npm run test:studio-responsive
           npm run test:workspace-responsive
+          npm run test:workspace-density-responsive
           npm run test:document-endorsement-layout
           npm run test:document-layout
