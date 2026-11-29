@@ -1770,4 +1770,57 @@ BEGIN
 END
 $context_reset$;
 
-SELECT 'PASS PostgreSQL 16 tenant RLS integration: 63/63 FORCE RLS, organization isolation, unit scope, audit, public intake, share token, banner, transaction-local reset.' AS result;
+-- Every tenant/domain table must fail closed without an authenticated request context.
+-- This is a broad anonymous read check across the complete 61-table policy inventory.
+BEGIN;
+SET LOCAL ROLE v9_app;
+SELECT
+  set_config('v9.session_token_hash', '', true),
+  set_config('v9.auth_flow', '', true),
+  set_config('v9.login_email', '', true),
+  set_config('v9.login_subject_hash', '', true),
+  set_config('v9.login_ip_hash', '', true),
+  set_config('v9.login_user_id', '', true),
+  set_config('v9.share_token_hash', '', true),
+  set_config('v9.public_interest_name', '', true),
+  set_config('v9.public_interest_phone', '', true);
+
+DO $anonymous_domain_read_denial$
+DECLARE
+  table_name text;
+  visible_rows bigint;
+  domain_tables text[] := ARRAY[
+    'agriculture_cycles','agriculture_harvests','agriculture_plots','agriculture_visits',
+    'audit_events','business_agreements','business_customers','business_inventory_movements',
+    'business_milestones','business_opportunities','business_order_items','business_order_payments',
+    'business_orders','business_partners','business_product_stock','business_products',
+    'business_warehouses','field_activities','field_applications','field_program_indicators',
+    'field_programs','field_tasks','field_team_assignments','field_workplans','file_assets',
+    'file_share_links','finance_accounts','finance_budget_lines','finance_budgets',
+    'finance_cash_accounts','finance_contribution_allocations','finance_journal_lines',
+    'finance_journals','finance_periods','login_rate_limits','member_community_replies',
+    'member_community_reports','member_community_topics','membership_interests','memberships',
+    'organization_units','organizations','outbox_events','people','person_interests',
+    'role_assignments','secretariat_document_files','secretariat_document_generations',
+    'secretariat_documents','secretariat_letters','secretariat_meeting_attendance',
+    'secretariat_meeting_decisions','secretariat_meetings','secretariat_minutes','sessions',
+    'system_settings','training_assessments','training_certificates','training_enrollments',
+    'training_sessions','user_accounts'
+  ];
+BEGIN
+  IF cardinality(domain_tables) <> 61 THEN
+    RAISE EXCEPTION 'Anonymous denial inventory must include exactly 61 domain tables.';
+  END IF;
+
+  FOREACH table_name IN ARRAY domain_tables LOOP
+    EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
+      INTO visible_rows;
+    IF visible_rows <> 0 THEN
+      RAISE EXCEPTION 'Unauthenticated v9_app can read % row(s) from v9.%', visible_rows, table_name;
+    END IF;
+  END LOOP;
+END
+$anonymous_domain_read_denial$;
+COMMIT;
+
+SELECT 'PASS PostgreSQL 16 tenant RLS integration: 63/63 FORCE RLS, organization isolation, unit scope, audit, public intake, share token, banner, transaction-local reset, 61-table unauthenticated read denial.' AS result;
