@@ -3,7 +3,7 @@
 **Kode dokumen:** SB-IT-SOP-001 (usulan)  
 **Versi:** 0.1 — 29 November 2026  
 **Status:** Draf untuk ditinjau dan disahkan pemilik aplikasi  
-**Pembaruan teknis terakhir:** 29 November 2026 — perbaikan idempotensi jurnal draf pada QA branch  
+**Pembaruan teknis terakhir:** 29 November 2026 — idempotensi mutasi stok dan pemulihan retry unggahan Cloudinary pada QA branch  
 **Ruang lingkup:** Pengembangan, pengujian, pengoperasian, dan rilis aplikasi administrasi  
 **Catatan standar:** Dokumen ini adalah rancangan SOP teknis internal. Dokumen ini bukan SNI, bukan sertifikat kesesuaian SNI, dan tidak menyatakan bahwa aplikasi telah tersertifikasi oleh lembaga mana pun. Bila kelak diwajibkan standar tertentu, edisi, ruang lingkup, pemetaan kontrol, dan bukti kesesuaiannya harus ditentukan secara terpisah.
 
@@ -175,9 +175,9 @@ Satu fitur dinyatakan lulus hanya bila tersedia:
 | Rapat dan draf notulen dibuat bersama dalam satu CTE | Diubah menjadi dua pernyataan dalam satu transaksi | UAT pembuatan rapat, draf notulen, dan pembukaan ulang |
 | Registrasi dokumen dengan lampiran | Diubah menjadi transaksi berurutan induk lalu lampiran | UAT unggah, simpan metadata, buka/unduh, serta kegagalan parsial |
 | Radius input teks/textarea terlalu bulat pada komponen bersama | CSS bersama telah diseragamkan menjadi radius 8 px | Pemeriksaan visual semua modul pada desktop dan layar kecil |
-| Mutasi stok manual belum menunjukkan kunci idempotensi stabil pada Server Action | Perlu desain dan pengujian lanjutan; jangan menganggap perlindungan klik ganda sebagai idempotensi server | Token operasi stabil, constraint unik, dan uji retry/konkurensi |
-| Kunci idempotensi draf jurnal dibuat server per eksekusi | Perbaikan kode diterapkan: satu kunci per formulir, validasi UUID, indeks unik organisasi, dan pemulihan ke draf yang sudah ada saat retry. Regression contract, TypeScript, build produksi, dan PostgreSQL 16 RLS lulus pada commit QA `ab1b73c9...` | UAT double-submit/retry jaringan dengan akun berwenang tetap diperlukan |
-| Unggah Cloudinary dapat sukses sementara pencatatan metadata aplikasi gagal | Pesan kegagalan dan larangan unggah ulang sudah tersedia; rekonsiliasi orphan asset belum dibuktikan otomatis | Alur rekonsiliasi administratif yang aman dan uji pemulihan |
+| Mutasi stok manual | Sudah diterapkan pada QA: satu UUID per formulir, divalidasi Server Action, disimpan di ledger, indeks unik per organisasi, dan permintaan ulang dengan muatan identik dipulihkan sebagai operasi yang sama. Migrasi `0048_business_inventory_movement_idempotency.sql` dan tes PostgreSQL 16 membuktikan retry kedua ditolak dan saldo tidak berubah untuk kedua kalinya. CI lengkap lulus pada commit `73b61c87...` | UAT dengan pengguna berwenang dan uji dua permintaan paralel di lingkungan Preview yang sudah menerapkan migrasi |
+| Kunci idempotensi draf jurnal | Sudah diterapkan: satu kunci per formulir, validasi UUID, constraint unik organisasi, dan pemulihan ke draf yang sudah tercatat untuk retry. Regression contract dan CI build/RLS lulus pada rangkaian commit QA sebelumnya | UAT double-submit/retry jaringan dengan akun berwenang tetap diperlukan |
+| Unggah Cloudinary berhasil tetapi metadata aplikasi gagal/tidak terkonfirmasi | Perbaikan alur unggah baru diterapkan pada QA: ID permintaan stabil per file, fingerprint SHA-256 mencakup organisasi/pengunggah/lingkup/metadata/isi, konteks permintaan disimpan di Cloudinary, dan Admin API memeriksa asset yang sudah ada sebelum metadata dicoba lagi. Komponen upload mempertahankan ID di `sessionStorage` dan menyediakan **Coba lagi**. Regression contract lulus; pemeriksaan Cloudinary menggunakan endpoint Admin API resmi. Belum ada uji langsung terhadap kredensial Cloudinary di runtime QA. Orphan dari upload lama sebelum perbaikan tidak otomatis direkonsiliasi | UAT unggah baru, putus-koneksi/retry metadata, dan rekonsiliasi terpisah untuk asset lama yang sudah telanjur orphan |
 | UAT terautentikasi lintas seluruh modul | Belum selesai | Matriks role-based UAT, hasil persistensi, akses negatif, dan bukti setiap modul |
 | Review keamanan independen dan penerimaan produksi | Belum selesai | Review independen, daftar risiko tertutup, dan persetujuan produksi terpisah |
 
