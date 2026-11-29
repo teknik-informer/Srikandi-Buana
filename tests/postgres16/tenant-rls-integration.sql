@@ -1236,23 +1236,10 @@ BEGIN
   END IF;
 
   FOREACH table_name IN ARRAY domain_tables LOOP
-    IF table_name = 'file_assets' THEN
-      EXECUTE 'SELECT count(*) FROM v9.file_assets WHERE id <> ''f0000000-0000-4000-8000-00000000000f'''
-        INTO visible_rows;
-      IF visible_rows <> 0 THEN
-        RAISE EXCEPTION 'External viewer can read % non-banner asset row(s).', visible_rows;
-      END IF;
-      EXECUTE 'SELECT count(*) FROM v9.file_assets WHERE id = ''f0000000-0000-4000-8000-00000000000f'''
-        INTO visible_rows;
-      IF visible_rows <> 1 THEN
-        RAISE EXCEPTION 'External viewer must see exactly the configured public banner asset.';
-      END IF;
-    ELSE
-      EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
-        INTO visible_rows;
-      IF visible_rows <> 0 THEN
-        RAISE EXCEPTION 'External viewer can read % row(s) from v9.%', visible_rows, table_name;
-      END IF;
+    EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
+      INTO visible_rows;
+    IF visible_rows <> 0 THEN
+      RAISE EXCEPTION 'External viewer can read % row(s) from v9.%', visible_rows, table_name;
     END IF;
   END LOOP;
 END
