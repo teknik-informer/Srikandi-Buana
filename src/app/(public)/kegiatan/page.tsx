@@ -63,13 +63,10 @@ export default async function KegiatanPage({
             activity.description,
             activity.status
           FROM v9.field_activities AS activity
-          INNER JOIN v9.organizations AS organization
-            ON organization.id = activity.organization_id
           INNER JOIN v9.field_applications AS application
             ON application.organization_id = activity.organization_id
             AND application.field_key = activity.field_key
-          WHERE organization.slug = 'srikandi-buana'
-            AND organization.status = 'active'
+          WHERE activity.organization_id = v9.get_public_organization_id()
             AND activity.open_to_public = true
             AND activity.status IN ('scheduled','in_progress')
             AND activity.activity_date >= (now() AT TIME ZONE 'Asia/Jakarta')::date
