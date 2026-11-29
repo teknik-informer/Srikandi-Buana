@@ -493,8 +493,8 @@ export async function recordBusinessInventoryMovement(formData: FormData): Promi
   }
 
   let recorded = false;
-  const sql = getV9Sql();
   try {
+    const sql = getV9Sql();
     const result = await sql`
       WITH locked AS MATERIALIZED (
         SELECT
@@ -639,7 +639,8 @@ export async function recordBusinessInventoryMovement(formData: FormData): Promi
       (reason instanceof Error && reason.message.includes("business_inventory_movements_org_idempotency_key_uq"));
     if (isDuplicate) {
       try {
-        const priorResult = await sql`
+        const recoverySql = getV9Sql();
+        const priorResult = await recoverySql`
           SELECT id::text AS id, product_id::text AS product_id, warehouse_id::text AS warehouse_id,
             movement_type, quantity::text AS quantity, source_reference, note
           FROM v9.business_inventory_movements
