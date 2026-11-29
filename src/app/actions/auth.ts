@@ -54,20 +54,28 @@ function homeFor(role: RoleRow): string {
   return ROLE_HOME[role.role_key] ?? "/app";
 }
 
+/**
+ * Every Neon HTTP query is its own transaction. Login RLS context must
+ * therefore be set transaction-locally in the same statement that accesses
+ * the protected table; never use session-level set_config values here.
+ */
 async function recordFailedAttempt(
   sql: ReturnType<typeof getV9Sql>,
   subjectHash: string,
   ipHash: string,
 ): Promise<void> {
   await sql`
-    INSERT INTO v9.login_rate_limits (
-      subject_hash,
-      ip_hash,
-      attempt_count,
-      window_started_at,
-      updated_at
+    WITH login_context AS MATERIALIZED (
+      SELECT
+        set_config('v9.auth_flow', 'login', true),
+        set_config('v9.login_subject_hash', ${subjectHash}, true),
+        set_config('v9.login_ip_hash', ${ipHash}, true)
     )
-    VALUES (${subjectHash}, ${ipHash}, 1, now(), now())
+    INSERT INTO v9.login_rate_limits (
+      subject_hash, ip_hash, attempt_count, window_started_at, updated_at
+    )
+    SELECT ${subjectHash}, ${ipHash}, 1, now(), now()
+    FROM login_context
     ON CONFLICT (subject_hash, ip_hash)
     DO UPDATE SET
       attempt_count = CASE
@@ -121,10 +129,17 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
     const limitRows = rowsFromResult<{ locked_until: string | null }>(
       await sql`
-        SELECT locked_until
-        FROM v9.login_rate_limits
-        WHERE subject_hash = ${subjectHash}
-          AND ip_hash = ${ipHash}
+        WITH login_context AS MATERIALIZED (
+          SELECT
+            set_config('v9.auth_flow', 'login', true),
+            set_config('v9.login_subject_hash', ${subjectHash}, true),
+            set_config('v9.login_ip_hash', ${ipHash}, true)
+        )
+        SELECT limits.locked_until
+        FROM v9.login_rate_limits AS limits
+        CROSS JOIN login_context
+        WHERE limits.subject_hash = ${subjectHash}
+          AND limits.ip_hash = ${ipHash}
         LIMIT 1
       `,
     );
@@ -137,9 +152,14 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
     const accountRows = rowsFromResult<AccountRow>(
       await sql`
-        SELECT id, password_hash, status, email_verified_at, legacy_auth_eligible
-        FROM v9.user_accounts
-        WHERE lower(email) = ${email}
+        WITH login_context AS MATERIALIZED (
+          SELECT set_config('v9.login_email', ${email}, true)
+        )
+        SELECT account.id, account.password_hash, account.status,
+          account.email_verified_at, account.legacy_auth_eligible
+        FROM v9.user_accounts AS account
+        CROSS JOIN login_context
+        WHERE lower(account.email) = ${email}
         LIMIT 1
       `,
     );
@@ -158,15 +178,17 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
     const roleRows = rowsFromResult<RoleRow>(
       await sql`
-        SELECT
-          assignment.role_key,
-          field_app.field_key
+        WITH login_context AS MATERIALIZED (
+          SELECT set_config('v9.login_user_id', ${account.id}, true)
+        )
+        SELECT assignment.role_key, field_app.field_key
         FROM v9.role_assignments AS assignment
         INNER JOIN v9.organizations AS organization
           ON organization.id = assignment.organization_id
         LEFT JOIN v9.field_applications AS field_app
           ON field_app.unit_id = assignment.scope_unit_id
           AND field_app.organization_id = assignment.organization_id
+        CROSS JOIN login_context
         WHERE assignment.user_id = ${account.id}
           AND assignment.is_active = true
           AND assignment.valid_from <= now()
@@ -196,16 +218,21 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
       return { error: "Akun belum memiliki penugasan akses yang aktif. Hubungi pengurus." };
     }
 
-    // Upgrade the old credential format after a successful legacy sign-in.
-    // Keep legacy_auth_eligible until a real email-verification flow exists.
+    // Upgrade the old credential format only after a successful legacy sign-in.
     if (isLegacyPasswordHash(account.password_hash)) {
       const upgradedHash = await hashPassword(password);
       await sql`
-        UPDATE v9.user_accounts
-        SET password_hash = ${upgradedHash}, password_changed_at = now(), updated_at = now()
-        WHERE id = ${account.id}
-          AND password_hash = ${account.password_hash}
-          AND legacy_auth_eligible = true
+        WITH login_context AS MATERIALIZED (
+          SELECT set_config('v9.login_user_id', ${account.id}, true)
+        )
+        UPDATE v9.user_accounts AS account
+        SET password_hash = ${upgradedHash},
+            password_changed_at = now(),
+            updated_at = now()
+        FROM login_context
+        WHERE account.id = ${account.id}
+          AND account.password_hash = ${account.password_hash}
+          AND account.legacy_auth_eligible = true
       `;
     }
 
@@ -215,21 +242,17 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
     const sessionRows = rowsFromResult<{ id: string }>(
       await sql`
-        WITH created_session AS (
+        WITH login_context AS MATERIALIZED (
+          SELECT set_config('v9.login_user_id', ${account.id}, true)
+        ),
+        created_session AS (
           INSERT INTO v9.sessions (
-            user_id,
-            token_hash,
-            expires_at,
-            ip_hash,
-            user_agent
+            user_id, token_hash, expires_at, ip_hash, user_agent
           )
-          VALUES (
-            ${account.id},
-            ${tokenHash},
-            now() + interval '8 hours',
-            ${ipHash},
-            ${userAgent}
-          )
+          SELECT
+            ${account.id}, ${tokenHash}, now() + interval '8 hours',
+            ${ipHash}, ${userAgent}
+          FROM login_context
           RETURNING user_id
         )
         UPDATE v9.user_accounts AS user_account
@@ -245,9 +268,16 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     }
 
     await sql`
-      DELETE FROM v9.login_rate_limits
-      WHERE subject_hash = ${subjectHash}
-        AND ip_hash = ${ipHash}
+      WITH login_context AS MATERIALIZED (
+        SELECT
+          set_config('v9.auth_flow', 'login', true),
+          set_config('v9.login_subject_hash', ${subjectHash}, true),
+          set_config('v9.login_ip_hash', ${ipHash}, true)
+      )
+      DELETE FROM v9.login_rate_limits AS limits
+      USING login_context
+      WHERE limits.subject_hash = ${subjectHash}
+        AND limits.ip_hash = ${ipHash}
     `;
 
     const jar = await cookies();
