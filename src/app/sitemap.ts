@@ -3,10 +3,11 @@ import type { MetadataRoute } from "next";
 const SITE_ORIGIN = "https://srikandibuana.vercel.app";
 
 /**
- * Only intentionally public, stable routes are listed.
+ * Only routes verified as active public pages on the rehabilitation Preview
+ * are listed. The policy CMS index and slug pages currently return 404 on
+ * Preview, so do not advertise them until their publication route is fixed.
  * Authenticated workspaces, APIs, private documents and member records are
- * deliberately excluded. Dynamic content must be added only after its
- * publication status and public visibility are verified server-side.
+ * deliberately excluded.
  */
 const PUBLIC_ROUTES = [
   "/",
@@ -21,24 +22,14 @@ const PUBLIC_ROUTES = [
   "/faq",
   "/kontak",
   "/gabung",
-  "/kebijakan",
   "/privasi",
-  "/kebijakan/syarat-ketentuan",
-  "/kebijakan/penyangkalan",
-  "/kebijakan/privasi",
-  "/kebijakan/cookie",
-  "/kebijakan/hak-data-pribadi",
-  "/kebijakan/keamanan-informasi",
-  "/kebijakan/publikasi",
-  "/kebijakan/pengaduan",
-  "/kebijakan/aksesibilitas",
-  "/kebijakan/bantuan",
+  "/bantuan",
 ] as const;
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return PUBLIC_ROUTES.map((route) => ({
     url: new URL(route, SITE_ORIGIN).toString(),
     changeFrequency: route === "/" ? "weekly" : "monthly",
-    priority: route === "/" ? 1 : route.startsWith("/kebijakan") ? 0.4 : 0.7,
+    priority: route === "/" ? 1 : route === "/privasi" || route === "/bantuan" ? 0.5 : 0.7,
   }));
 }
