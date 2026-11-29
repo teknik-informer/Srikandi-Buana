@@ -1180,8 +1180,13 @@ COMMIT;
 
 -- External viewer roles have portal:read at the application layer but
 -- must remain default-deny for operational tenant tables until a dataset grant
--- registry exists. This reuses the disposable CI account; no external account
--- or operational persona is provisioned.
+-- registry exists. The CI administrator also has an independent membership;
+-- temporarily deactivate that membership so this assertion tests NGO-only
+-- access rather than the separate member community policy.
+UPDATE v9.memberships
+SET status='inactive'
+WHERE id='36000000-0000-4000-8000-000000000036';
+
 UPDATE v9.role_assignments
 SET role_key='ngo_viewer', scope_kind='organization', scope_unit_id=NULL
 WHERE id='50000000-0000-4000-8000-000000000005';
@@ -1245,6 +1250,10 @@ BEGIN
 END
 $external_scope$;
 COMMIT;
+
+UPDATE v9.memberships
+SET status='active'
+WHERE id='36000000-0000-4000-8000-000000000036';
 
 -- Field coordinator role uses the schema-valid unit scope and cannot
 -- read or write another field in the same organization.
@@ -1705,6 +1714,10 @@ DO UPDATE SET setting_value=EXCLUDED.setting_value, visibility='public';
 
 -- A portal-only external viewer may consume explicitly public site settings
 -- and the configured public banner, but must not gain operational row access.
+UPDATE v9.memberships
+SET status='inactive'
+WHERE id='36000000-0000-4000-8000-000000000036';
+
 UPDATE v9.role_assignments
 SET role_key='ngo_viewer', scope_kind='organization', scope_unit_id=NULL
 WHERE id='50000000-0000-4000-8000-000000000005';
@@ -1759,6 +1772,10 @@ BEGIN
 END
 $external_public_projection$;
 COMMIT;
+
+UPDATE v9.memberships
+SET status='active'
+WHERE id='36000000-0000-4000-8000-000000000036';
 
 UPDATE v9.role_assignments
 SET role_key='field_coordinator',
