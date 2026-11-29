@@ -11,6 +11,7 @@ const appShell = read("src/components/app-shell.tsx");
 const appRegistry = read("src/config/apps.ts");
 const fieldsRegistry = read("src/config/fields.ts");
 const publicNavigation = read("src/config/navigation.ts");
+const publicProfile = read("src/app/(public)/profil/page.tsx");
 const fieldNavigation = read("src/config/field-nav.ts");
 const launcher = read("src/app/app/(launcher)/page.tsx");
 const pengurus = read("src/app/app/(area)/pengurus/page.tsx");
@@ -65,6 +66,13 @@ check(
   requiredApps.every((key) => appRegistry.includes(key)),
   "The central application registry contains the organization’s primary operational domains.",
 );
+check(
+  publicProfile.includes("Aktif di aplikasi") &&
+    publicProfile.includes("sampai ada data pengangkatan yang sah") &&
+    publicProfile.includes("Sejarah organisasi"),
+  "Public profile distinguishes technical registry status from formal appointments and approved history.",
+);
+
 check(
   !publicNavigation.includes("Sepuluh tahun tumbuh bersama") &&
     !publicNavigation.includes("Sembilan program prioritas") &&
