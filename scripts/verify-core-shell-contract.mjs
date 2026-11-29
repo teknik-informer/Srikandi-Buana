@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
@@ -207,12 +207,12 @@ assert.ok(
   !coreShell.includes("StoreProvider") && !coreShell.includes("@/lib/store"),
   "The active CoreShell must not mount or import the browser demo store.",
 );
-const toasterSource = read("src/components/act.tsx");
-const toasterStart = toasterSource.indexOf("export function Toaster()");
-const toasterEnd = toasterSource.indexOf("/* Demo state chip + reset", toasterStart);
-const toasterBody = toasterSource.slice(toasterStart, toasterEnd);
-assert.ok(toasterBody.includes("useStoreOptional()") && !toasterBody.includes("useStore()"),
-  "Global toast chrome must be safe when no demo StoreProvider is mounted.");
+const sharedInteractivePrimitives = read("src/components/act.tsx");
+assert.doesNotMatch(
+  sharedInteractivePrimitives,
+  /@\/lib\/store|useStore(?:Optional)?\(|localStorage|DemoStateChip|ResetDemo|Toaster/,
+  "Shared interactive primitives must not bundle demo state, local persistence, or demo chrome.",
+);
 assert.ok(
   !appShell.includes("useStoreOptional") &&
   !appShell.includes("markAllRead") &&
@@ -972,3 +972,30 @@ assert.ok(
   "Website settings must use the normal transparent wordmark as the default for the light header.",
 );
 process.stdout.write("Member, POS and dashboard terminology contract: PASS\\n");
+
+
+const removedLegacyFiles = [
+  "src/app/app/(area)/pengurus/dashboard-client.tsx",
+  "src/app/app/(area)/sekretariat/dashboard-client.tsx",
+  "src/app/app/(area)/sekretariat/dokumen/dokumen-client.tsx",
+  "src/components/data-table.tsx",
+  "src/components/master-crud.tsx",
+  "src/components/inventory-crud.tsx",
+  "src/lib/store.tsx",
+  "src/lib/site-settings.ts",
+  "src/lib/finance.ts",
+  "src/lib/ledger.ts",
+  "src/data/content.ts",
+  "src/data/finance.ts",
+  "src/data/operations.ts",
+  "src/data/organization.ts",
+  "src/data/types.ts",
+  "scripts/check-finance.ts",
+];
+for (const legacyPath of removedLegacyFiles) {
+  assert.equal(
+    existsSync(resolve(root, legacyPath)),
+    false,
+    legacyPath + " is retired from the V9.2 Production code path and must not be reintroduced.",
+  );
+}

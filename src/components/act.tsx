@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Interactive primitives: buttons that act, dialogs that commit, toasts that
- * confirm. Used by every operational screen so the demo behaves like a working
- * application rather than a set of static reports.
+ * Shared interaction primitives for operational client screens.
+ * These controls are presentation and interaction only; they do not own or
+ * persist operational data. Mutations belong to server actions and services.
  */
 
 import {
@@ -16,8 +16,7 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
-import { CheckCircle2, AlertTriangle, X, Info, RotateCcw } from "lucide-react";
-import { useStore, useStoreOptional } from "@/lib/store";
+import { X, Info } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /* Button                                                              */
@@ -222,144 +221,6 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
 
 export function TextArea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={`sb-input w-full min-h-[80px] ${props.className ?? ""}`} />;
-}
-
-/* ------------------------------------------------------------------ */
-/* Toast                                                               */
-/* ------------------------------------------------------------------ */
-
-export function Toaster() {
-  const store = useStoreOptional();
-  const toast = store?.toast ?? null;
-  const clearToast = store?.clearToast;
-
-  useEffect(() => {
-    if (!toast || !clearToast) return;
-    const t = window.setTimeout(clearToast, 6500);
-    return () => window.clearTimeout(t);
-  }, [toast, clearToast]);
-
-  if (!toast || !clearToast) return null;
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[100] flex justify-center px-4">
-      <div
-        role="status"
-        aria-live="polite"
-        className={`pointer-events-auto flex w-full max-w-lg items-start gap-3 rounded-sb border px-4 py-3 shadow-[var(--sb-shadow-lg)] ${
-          toast.ok
-            ? "border-[#cfe3cd] bg-[var(--sb-success-bg)] text-[var(--sb-success)]"
-            : "border-[#ecc9c3] bg-[var(--sb-danger-bg)] text-[var(--sb-danger)]"
-        }`}
-      >
-        <span className="mt-0.5 shrink-0">
-          {toast.ok ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[12.5px] font-semibold leading-snug">{toast.text}</p>
-          {toast.href ? (
-            <a href={toast.href} className="mt-0.5 inline-block text-[11.5px] font-semibold underline">
-              Buka hasilnya →
-            </a>
-          ) : null}
-        </div>
-        <button
-          type="button"
-          onClick={clearToast}
-          aria-label="Tutup notifikasi"
-          className="-mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition hover:bg-black/5"
-        >
-          <X size={15} />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Demo state chip + reset                                             */
-/* ------------------------------------------------------------------ */
-
-export function DemoStateChip({ compact = false, tone = "light" }: { compact?: boolean; tone?: "light" | "dark" }) {
-  const { state } = useStore();
-  const pending = state.approvals.filter((a) => a.status === "menunggu").length;
-  const skin =
-    tone === "dark"
-      ? "border-white/20 bg-white/10 text-[#dfeadd] backdrop-blur-sm"
-      : "border-line bg-paper text-muted";
-  const dot = tone === "dark" ? "bg-[#7ddc93]" : "bg-[var(--sb-primary-500)]";
-  const sep = tone === "dark" ? "text-white/30" : "text-line-strong";
-  return (
-    <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border px-2.5 py-1 text-[10.5px] font-medium ${skin}`}>
-      <span className="inline-flex items-center gap-1.5">
-        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
-        Data demo
-      </span>
-      {!compact ? (
-        <>
-          <span aria-hidden className={sep}>·</span>
-          <span>{state.journals.length} jurnal</span>
-          <span aria-hidden className={sep}>·</span>
-          <span>{pending} menunggu</span>
-          <span aria-hidden className={sep}>·</span>
-          <span>tersimpan di peramban</span>
-        </>
-      ) : null}
-    </span>
-  );
-}
-
-export function ResetDemo({
-  variant = "ghost",
-  label = "Kembalikan data demo",
-}: {
-  variant?: Variant;
-  label?: string;
-}) {
-  const { reset, state } = useStore();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Btn variant={variant} size="sm" icon={<RotateCcw size={14} />} onClick={() => setOpen(true)}>
-        {label}
-      </Btn>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Kembalikan data demo ke kondisi awal?"
-        description="Semua perubahan Anda pada sesi ini — persetujuan, jurnal, surat, penjualan — akan dihapus dan data kembali seperti 22 November 2026."
-        width={480}
-        footer={
-          <>
-            <Btn variant="ghost" onClick={() => setOpen(false)}>
-              Batal
-            </Btn>
-            <Btn
-              variant="danger"
-              onClick={() => {
-                reset();
-                setOpen(false);
-              }}
-            >
-              Ya, kembalikan
-            </Btn>
-          </>
-        }
-      >
-        <dl className="grid grid-cols-2 gap-2 text-[12.5px]">
-          <dt className="text-muted">Jurnal</dt>
-          <dd className="text-right font-semibold text-ink">{state.journals.length} → 22</dd>
-          <dt className="text-muted">Persetujuan diputuskan</dt>
-          <dd className="text-right font-semibold text-ink">
-            {state.approvals.filter((a) => a.status !== "menunggu").length} → 2
-          </dd>
-          <dt className="text-muted">Surat terdaftar</dt>
-          <dd className="text-right font-semibold text-ink">{state.letters.length} → 5</dd>
-          <dt className="text-muted">Entri jejak audit</dt>
-          <dd className="text-right font-semibold text-ink">{state.audit.length} → 1</dd>
-        </dl>
-      </Modal>
-    </>
-  );
 }
 
 /* ------------------------------------------------------------------ */
