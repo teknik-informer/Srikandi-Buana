@@ -1267,6 +1267,19 @@ BEGIN
       IF visible_rows <> 1 THEN
         RAISE EXCEPTION 'External viewer must retain access to exactly their own identity record.';
       END IF;
+    ELSIF table_name = 'sessions' THEN
+      -- Both the current browser session and the fixture's secondary session
+      -- belong to this same user. No other account's session may be exposed.
+      EXECUTE 'SELECT count(*) FROM v9.sessions WHERE user_id <> ''40000000-0000-4000-8000-000000000004'''
+        INTO visible_rows;
+      IF visible_rows <> 0 THEN
+        RAISE EXCEPTION 'External viewer can read % other-user session row(s).', visible_rows;
+      END IF;
+      EXECUTE 'SELECT count(*) FROM v9.sessions WHERE user_id = ''40000000-0000-4000-8000-000000000004'''
+        INTO visible_rows;
+      IF visible_rows <> 2 THEN
+        RAISE EXCEPTION 'External viewer should see only its two own session rows in this CI fixture.';
+      END IF;
     ELSE
       EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
         INTO visible_rows;
