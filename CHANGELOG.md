@@ -50,3 +50,16 @@ Semua catatan di bawah merupakan perubahan repository yang dapat ditelusuri. Sta
 - Finance action import correction: `7500d2b271d119f1588916de50feb3df488f37de`.
 - `V9.2 quality gate` exact-head run [46251976102](https://github.com/teknik-informer/Srikandi-Buana/actions/runs/46251976102) on `2f4fb98a5822593a095bbd75b3f9de06aacf7a8d`: **success**. Organization reporting regression checks, core workspace shell contract checks, TypeScript validation, and Next.js production build all passed.
 - Preview deployment and authenticated browser UAT remain pending.
+
+
+## 2026-11-29 — Authenticated UAT preparation
+
+### Added
+- Provisioned six synthetic, non-production test identities in isolated Neon Preview only: chair, secretary, treasurer, field coordinator (Usaha unit scope), cashier, and member.
+- Created matching synthetic people and active memberships plus role assignments; accounts use reserved `.test` email addresses.
+- Verified generated password hashes using the same scrypt parameters as the application and verified account activation, email-verification state, organization binding, membership state, and expected role scope in Preview.
+
+### Safety
+- No Production users, memberships, role assignments, sessions, transactions, schema, secrets, aliases, or deployments were changed.
+- Credentials are not committed to repository files. They are handed over separately for temporary UAT use and must be rotated/changed after first sign-in.
+- Authenticated browser login and end-to-end workflow UAT remain pending; account provisioning must not be represented as full UAT completion.

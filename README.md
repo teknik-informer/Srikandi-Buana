@@ -122,3 +122,10 @@ The old Git branch `arena/v9.2-preview` and its historical Vercel Preview deploy
 
 
 **Latest verification:** the exact PR head `2f4fb98a5822593a095bbd75b3f9de06aacf7a8d` passed the V9.2 quality gate on 29 November 2026 (organization reporting regression, core workspace shell contract, TypeScript validation, and Next.js production build). This does not replace isolated Preview or authenticated browser UAT.
+
+
+## Preview authenticated UAT — 29 November 2026
+
+Six synthetic UAT identities have been provisioned only in the isolated Neon Preview branch `v9.2-rehab-preview-20261129` (branch ID `br-hidden-wave-b49q1tze`). Personas: chair, secretary, treasurer, field coordinator scoped to the Usaha unit, cashier, and member. Their email addresses use the reserved `.test` domain. Credentials are intentionally not stored in Git or this documentation; the handoff is maintained separately in the task record. All six accounts are active, email-verified for the isolated test environment, require a password change flag, and have active role assignments and synthetic memberships. No Production accounts or records were changed.
+
+Password-hash compatibility was checked against the application's Node scrypt parameters (N=16384, r=8, p=1, 64-byte key). Database checks confirm all six role assignments resolve to the intended organization and scope. This is provisioning and identity-resolution evidence, not a completed browser login or full authenticated workflow UAT. Production remains unchanged.
