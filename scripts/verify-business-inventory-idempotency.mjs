@@ -27,8 +27,9 @@ assert.ok(
 );
 assert.ok(
   actionBody.includes("business_inventory_movements_org_idempotency_key_uq") &&
-  actionBody.includes("sameRequest") &&
-  actionBody.includes("prior.idempotency") === false,
+  actionBody.includes("AND idempotency_key = ${idempotencyKey}::uuid") &&
+  actionBody.includes("AND recorded_by = ${identity.userId}") &&
+  actionBody.includes("const sameRequest ="),
   "Duplicate retries must be recovered only after verifying the original business payload.",
 );
 assert.ok(
