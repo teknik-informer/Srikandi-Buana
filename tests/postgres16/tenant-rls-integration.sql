@@ -1254,6 +1254,19 @@ BEGIN
       IF visible_rows <> 1 THEN
         RAISE EXCEPTION 'External viewer must read exactly its assigned organization profile.';
       END IF;
+    ELSIF table_name = 'people' THEN
+      -- A user can read their own identity record even when their role is an
+      -- external portal viewer; other personal records must remain hidden.
+      EXECUTE 'SELECT count(*) FROM v9.people WHERE id <> ''30000000-0000-4000-8000-000000000003'''
+        INTO visible_rows;
+      IF visible_rows <> 0 THEN
+        RAISE EXCEPTION 'External viewer can read % other personal record(s).', visible_rows;
+      END IF;
+      EXECUTE 'SELECT count(*) FROM v9.people WHERE id = ''30000000-0000-4000-8000-000000000003'''
+        INTO visible_rows;
+      IF visible_rows <> 1 THEN
+        RAISE EXCEPTION 'External viewer must retain access to exactly their own identity record.';
+      END IF;
     ELSE
       EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
         INTO visible_rows;
