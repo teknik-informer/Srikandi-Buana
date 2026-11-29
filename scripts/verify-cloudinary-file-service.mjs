@@ -110,6 +110,7 @@ assert.ok(upload.includes('form.get("upload_id")'));
 assert.match(upload, /uploadFingerprint/);
 assert.match(upload, /existingResult/);
 assert.match(upload, /sameRequest/);
+assert.match(upload, /Tekan Coba Lagi/);
 assert.match(uploadField, /sessionStorage/);
 assert.ok(uploadField.includes('form.set("upload_id", requestId)'));
 assert.match(uploadField, /Coba lagi/);
