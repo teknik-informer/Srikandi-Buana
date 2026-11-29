@@ -14,6 +14,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: [
         "/api/",
+        "/verifikasi-surat/",
         "/app/",
         "/studio/",
         "/portal/",
@@ -23,6 +24,7 @@ export default function robots(): MetadataRoute.Robots {
         "/masuk",
         "/keluar",
         "/aktivasi",
+        "/aktivasi-anggota/",
         "/aktivasi-admin",
         "/qa-pulihkan",
       ],

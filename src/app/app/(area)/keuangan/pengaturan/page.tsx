@@ -9,6 +9,7 @@ import {
   PageHeader,
   ComingSoonBadge,
 } from "@/components/ui";
+import { FinancePeriodControls } from "@/components/finance-period-controls";
 import { requireIdentity } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Kontrol Akuntansi" };
@@ -45,7 +46,7 @@ const implementedControls = [
 ];
 
 const pendingControls = [
-  "Periode fiskal, penguncian tanggal transaksi, dan proses tutup buku.",
+  "Jurnal penutup tahunan dan pengesahan laporan formal (terpisah dari penguncian periode).",
   "Anggaran yang disahkan, komitmen belanja, serta dimensi program/sumber dana pada jurnal.",
   "Sub-ledger invoice, piutang/utang per pihak, termin, dan umur tagihan.",
   "Import mutasi bank, pencocokan rekening koran, dan status rekonsiliasi.",
@@ -54,8 +55,11 @@ const pendingControls = [
   "Posting jurnal penjualan POS secara otomatis setelah pembayaran disahkan.",
 ];
 
-export default async function KeuanganPengaturanPage() {
-  await requireIdentity("finance:read");
+export default async function KeuanganPengaturanPage({ searchParams }: {
+  searchParams?: Promise<{ result?: string }>;
+}) {
+  const identity = await requireIdentity("finance:read");
+  const search = await searchParams;
 
   return (
     <div className="pb-10">
@@ -66,13 +70,7 @@ export default async function KeuanganPengaturanPage() {
         actions={<Badge tone="success">Aturan server & database</Badge>}
       />
 
-      <div className="mb-4">
-        <Notice tone="info" title="Tidak ada status periode contoh">
-          Daftar periode terbuka/terkunci dan versi aturan dari halaman lama merupakan data statis contoh.
-          Halaman tersebut telah dihapus. Status periode fiskal tidak akan ditampilkan sebelum tersedia
-          tabel, kebijakan penutupan, dan kontrol tanggal transaksi di server.
-        </Notice>
-      </div>
+      <FinancePeriodControls identity={identity} result={search?.result} />
 
       <div className="grid items-start gap-4 xl:grid-cols-[1.35fr_0.9fr]">
         <Card>

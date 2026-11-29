@@ -60,7 +60,7 @@ assert.ok(
   actions.includes("source_meeting_id, source_minutes_id, source_letter_id") &&
   actions.includes("document.source_minutes_id IS NOT DISTINCT FROM") &&
   actions.includes("'source_reference', ${sourceReference}") &&
-  actions.includes("result=source-invalid"),
+  actions.includes('generatorPath("source-invalid")'),
   "The server action must validate source ownership/template pairing, keep a source immutable across revisions, and audit the source reference.",
 );
 

@@ -54,6 +54,11 @@ export interface GeneratedDocumentContent {
     shortName: string;
     address: string | null;
   };
+  distribution?: {
+    recipients: string;
+    channel: "internal_review" | "manual";
+    note: string;
+  };
   source?: {
     kind: "meeting" | "minutes" | "letter" | "field_activity" | "field_program";
     id: string;

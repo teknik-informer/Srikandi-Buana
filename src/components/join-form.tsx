@@ -20,12 +20,15 @@ export function JoinForm() {
           Nomor pengajuan: <span className="font-mono font-semibold text-ink2">{state.ref}</span> · Status:{" "}
           <span className="font-semibold text-[var(--sb-warning)]">Menunggu verifikasi</span>
         </div>
+        <ol className="mt-5 space-y-2 text-sm text-ink2"><li>1. Simpan nomor pengajuan ini untuk komunikasi dengan petugas.</li><li>2. Tunggu verifikasi dan keputusan Bidang Organisasi.</li><li>3. Jika diterima, Sekretariat mengaktifkan keanggotaan dan memeriksa alamat email Anda.</li><li>4. Setelah petugas mengirim undangan, buka email aktivasi, verifikasi melalui tautannya, dan buat kata sandi sendiri.</li></ol>
+        <p className="mt-4 text-xs text-muted">Pengajuan ini belum menjadi akun. Email aktivasi dikirim setelah anggota aktif dan petugas membuat undangan. Periksa Inbox/Spam; jangan mengirim pengajuan berulang hanya karena belum memiliki kata sandi.</p>
+        <Link href="/kontak" className="sb-btn sb-btn-outline mt-4 min-h-11">Hubungi organisasi</Link>
       </div>
     );
   }
 
   return (
-    <form action={action} className="relative sb-card space-y-4 p-5 sm:p-6" noValidate>
+    <form action={action} className="relative sb-card space-y-4 p-5 sm:p-6">
       <div aria-hidden="true" className="pointer-events-none absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
         <label htmlFor="website">Website</label>
         <input
@@ -45,15 +48,15 @@ export function JoinForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="nama" className="mb-1 block text-[12px] font-semibold text-ink2">Nama lengkap <span className="text-[var(--sb-danger)]">*</span></label>
-          <input id="nama" name="nama" required className="sb-input" placeholder="Nama sesuai KTP" autoComplete="name" />
+          <input id="nama" name="nama" required minLength={3} maxLength={160} className="sb-input" placeholder="Nama sesuai KTP" autoComplete="name" />
         </div>
         <div>
           <label htmlFor="telepon" className="mb-1 block text-[12px] font-semibold text-ink2">Nomor WhatsApp <span className="text-[var(--sb-danger)]">*</span></label>
-          <input id="telepon" name="telepon" required className="sb-input" placeholder="08xx-xxxx-xxxx" inputMode="tel" autoComplete="tel" />
+          <input id="telepon" name="telepon" type="tel" required minLength={8} maxLength={20} className="sb-input" placeholder="08xx-xxxx-xxxx" inputMode="tel" autoComplete="tel" />
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="alamat" className="mb-1 block text-[12px] font-semibold text-ink2">Alamat / dusun <span className="text-[var(--sb-danger)]">*</span></label>
-          <input id="alamat" name="alamat" required className="sb-input" placeholder="Dusun, desa, kecamatan" autoComplete="street-address" />
+          <input id="alamat" name="alamat" required minLength={5} maxLength={500} className="sb-input" placeholder="Dusun, desa, kecamatan" autoComplete="street-address" />
         </div>
         <div>
           <label htmlFor="kegiatan" className="mb-1 block text-[12px] font-semibold text-ink2">Kegiatan yang diminati</label>
@@ -75,7 +78,7 @@ export function JoinForm() {
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="catatan" className="mb-1 block text-[12px] font-semibold text-ink2">Catatan (opsional)</label>
-          <textarea id="catatan" name="catatan" rows={3} className="sb-input" placeholder="Lahan yang dimiliki, kebutuhan, atau pertanyaan" />
+          <textarea id="catatan" name="catatan" rows={3} maxLength={1000} className="sb-input" placeholder="Lahan yang dimiliki, kebutuhan, atau pertanyaan" />
         </div>
       </div>
       <label className="flex items-start gap-2.5 text-[12px] text-muted">

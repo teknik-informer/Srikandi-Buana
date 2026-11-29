@@ -7,6 +7,8 @@ import {
 import { getV9Sql, rowsFromResult } from "@/lib/db";
 import { requireRoles } from "@/lib/session";
 
+import { ApplicationStatusForm } from "@/components/studio/application-status-form";
+
 export const metadata: Metadata = { title: "Application Studio" };
 
 interface FieldApplicationRow {
@@ -17,6 +19,8 @@ interface FieldApplicationRow {
   mandate: string | null;
   is_enabled: boolean;
   unit_name: string | null;
+  unit_active: boolean;
+  version: string;
 }
 
 function safeErrorType(reason: unknown): string {
@@ -39,7 +43,9 @@ export default async function AplikasiStudio() {
         application.route,
         application.mandate,
         application.is_enabled,
-        unit.name AS unit_name
+        unit.name AS unit_name,
+        unit.is_active AS unit_active,
+        application.updated_at::text AS version
       FROM v9.field_applications AS application
       LEFT JOIN v9.organization_units AS unit
         ON unit.id = application.unit_id
@@ -53,6 +59,22 @@ export default async function AplikasiStudio() {
     console.warn("[application-studio] Registry unavailable", safeErrorType(reason));
   }
 
+  let history: { id: string; entity_id: string; occurred_at: string; after_state: { is_enabled?: boolean; reason?: string } }[] = [];
+  let historyUnavailable = false;
+  try {
+    const sql = getV9Sql();
+    history = rowsFromResult(await sql`
+      SELECT id::text, entity_id, occurred_at::text, after_state
+      FROM v9.audit_events
+      WHERE organization_id = ${identity.organizationId}
+        AND action = 'studio.application.status_changed'
+        AND entity_type = 'field_application'
+      ORDER BY occurred_at DESC, id DESC LIMIT 20
+    `);
+  } catch {
+    historyUnavailable = true;
+  }
+
   const enabled = fields.filter((field) => field.is_enabled).length;
 
   return (
@@ -60,7 +82,7 @@ export default async function AplikasiStudio() {
       <PageHeader
         eyebrow="Application Studio"
         title="Registry aplikasi bidang"
-        description="Status aplikasi bidang berasal dari registry organisasi. Daftar rute aplikasi inti dikelola melalui rilis kode; pembuatan instance, penggandaan template, dan perubahan menu belum tersedia sebagai operasi tersimpan."
+        description="Status aplikasi bidang dapat diaktifkan atau dinonaktifkan oleh administrator dengan alasan dan jejak audit. Daftar rute aplikasi inti dikelola melalui rilis kode; pembuatan instance, penggandaan template, dan perubahan menu belum tersedia sebagai operasi tersimpan."
         actions={<div className="flex flex-wrap items-center gap-2"><ComingSoonBadge label="Template & cloning" /><Link href="/studio/organisasi" className="sb-btn sb-btn-outline">Organization Studio <ArrowRight size={13} /></Link></div>}
       />
 
@@ -71,9 +93,9 @@ export default async function AplikasiStudio() {
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Aplikasi bidang terdaftar" value={fields.length} note="Sumber field_applications" tone="info" icon={<Network size={17} />} />
-        <StatCard label="Diaktifkan" value={enabled} note="Status aplikasi pada registry" tone="success" />
-        <StatCard label="Nonaktif" value={fields.length - enabled} note="Tidak dihitung aktif secara teknis" tone="warning" />
+        <StatCard label="Aplikasi bidang terdaftar" value={unavailable ? "—" : fields.length} note="Sumber field_applications" tone="info" icon={<Network size={17} />} />
+        <StatCard label="Diaktifkan" value={unavailable ? "—" : enabled} note="Status aplikasi pada registry" tone="success" />
+        <StatCard label="Nonaktif" value={unavailable ? "—" : fields.length - enabled} note="Tidak dihitung aktif secara teknis" tone="warning" />
       </div>
 
       <Card className="mt-5">
@@ -91,6 +113,7 @@ export default async function AplikasiStudio() {
                   <p className="mt-1 text-[10.5px] text-muted">{field.unit_name ?? field.short_name} · {field.route}</p>
                   {field.mandate ? <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-muted2">{field.mandate}</p> : null}
                 </div>
+                <ApplicationStatusForm key={field.version} field={field.field_key} enabled={field.is_enabled} version={field.version} unitActive={field.unit_active} />
                 <Link href={field.route} className="shrink-0 text-[10.5px] font-semibold text-primary-700">Buka aplikasi <ArrowRight size={11} className="inline" /></Link>
               </article>
             ))}
@@ -98,6 +121,16 @@ export default async function AplikasiStudio() {
         ) : !unavailable ? (
           <div className="p-4"><EmptyState title="Belum ada aplikasi bidang" body="Instance bidang akan muncul setelah dicatat pada registry organisasi." /></div>
         ) : null}
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader title="Riwayat perubahan status" subtitle="20 perubahan terbaru dari organisasi aktif · waktu ditampilkan dalam WIB" />
+        {historyUnavailable ? <div className="p-4"><Notice tone="warning" title="Riwayat belum dapat dimuat">Status registry bukan bukti bahwa pembacaan riwayat berhasil. Muat ulang untuk mencoba kembali.</Notice></div> : history.length ? <ol className="divide-y divide-line">
+          {history.map(event => <li key={event.id} className="min-w-0 break-words p-4 text-xs">
+            <div className="flex flex-wrap gap-2 font-semibold"><span>{event.entity_id}</span><span>{event.after_state?.is_enabled ? "Diaktifkan" : "Dinonaktifkan"}</span><time dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB</time></div>
+            <p className="mt-1 text-muted">{event.after_state?.reason ?? "Alasan tidak tercatat"}</p>
+          </li>)}
+        </ol> : <p className="p-4 text-xs text-muted">Belum ada perubahan status melalui Studio yang tercatat.</p>}
       </Card>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">

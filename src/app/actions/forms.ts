@@ -82,6 +82,9 @@ export async function submitJoinInterest(
         FROM v9.organizations
         WHERE slug = 'srikandi-buana'
           AND status = 'active'
+          AND NOT EXISTS (SELECT 1 FROM v9.system_settings
+            WHERE organization_id = v9.organizations.id AND setting_key = 'public_site' AND visibility = 'public'
+              AND setting_value #> '{features,membershipInterest}' = 'false'::jsonb)
         LIMIT 1
       ),
       lock_key AS MATERIALIZED (

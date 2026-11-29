@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FieldSettingsForm } from "@/components/field-settings-form";
 import { ArrowRight, FileText, Settings2, Users } from "lucide-react";
 import {
   Badge, Card, CardHeader, EmptyState, Notice, PageHeader, StatCard, StatusBadge, ComingSoonBadge,
@@ -16,6 +17,7 @@ interface FieldApplicationRow {
   mandate: string | null;
   is_enabled: boolean;
   unit_name: string | null;
+  version: string;
 }
 interface ReportSummary {
   workplan_count: number;
@@ -96,7 +98,7 @@ export async function FieldSectionView({ field, section }: { field: FieldDef; se
   try {
     const result = await sql`
       SELECT application.field_key, application.name, application.short_name,
-        application.route, application.mandate, application.is_enabled,
+        application.route, application.mandate, application.is_enabled, application.updated_at::text AS version,
         unit.name AS unit_name
       FROM v9.field_applications AS application
       LEFT JOIN v9.organization_units AS unit
@@ -297,7 +299,7 @@ export async function FieldSectionView({ field, section }: { field: FieldDef; se
           section === "formulir" ? <ComingSoonBadge label="Form Builder" /> :
           section === "dokumen" ? <ComingSoonBadge label="Relasi dokumen bidang" /> :
           section === "anggaran" ? <ComingSoonBadge label="Anggaran formal & realisasi" /> :
-          section === "pengaturan" ? <ComingSoonBadge label="Editor pengaturan bidang" /> :
+          section === "pengaturan" ? <Badge tone="success">Editor profil bidang</Badge> :
           undefined
         }
       />
@@ -543,9 +545,14 @@ export async function FieldSectionView({ field, section }: { field: FieldDef; se
               <div className="p-4"><EmptyState title="Registri tidak tersedia" body="Informasi pengaturan belum dapat dibaca." /></div>
             )}
           </Card>
-          <Notice tone="warning" title="Pengaturan belum dapat diubah dari modul bidang">
-            Perubahan nama resmi, mandat, unit, koordinator, role, serta status aktif aplikasi harus melalui proses dan kewenangan organisasi. Belum tersedia panel konfigurasi mandiri yang menyimpan perubahan bidang secara aman.
-          </Notice>
+          {application && ["platform_admin", "organization_admin", "chair"].includes(identity.roleKey) ? (
+            <Card><CardHeader title="Editor pengaturan bidang" subtitle="Nama dan mandat; perubahan diaudit serta dilindungi dari penimpaan versi lama" />
+              <FieldSettingsForm key={application.version} field={field.slug} name={application.name} shortName={application.short_name}
+                mandate={application.mandate ?? ""} version={application.version} />
+            </Card>
+          ) : <Notice tone="info" title="Registri dikelola pengurus organisasi">
+            Nama dan mandat dapat diubah oleh administrator atau ketua. Unit, koordinator, role, dan status aktif tetap mengikuti proses penetapan organisasi.
+          </Notice>}
         </div>
       ) : null}
     </div>

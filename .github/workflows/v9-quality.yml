@@ -46,6 +46,36 @@ jobs:
       - name: Core workspace shell contract checks
         run: npm run test:core-shell-contract
 
+      - name: Activity email queue, reminders and templates
+        run: npm run test:activity-email
+
+      - name: Member email SMTP boundary and verification lifecycle
+        run: npm run test:member-email
+
+      - name: Member onboarding, invitations and registration guards
+        run: npm run test:member-onboarding
+
+      - name: Task notification PostgreSQL integration
+        run: npm run test:notifications
+
+      - name: Studio tenant settings and registry controls
+        run: npm run test:studio-controls
+
+      - name: Operational controls PostgreSQL integration
+        run: npm run test:operational-controls
+
+      - name: Service action directory and permissions
+        run: npm run test:service-actions
+
+      - name: Secretariat letter lifecycle and corrections
+        run: npm run test:secretariat-letters
+
+      - name: Document endorsements, authority and QR verification
+        run: npm run test:document-endorsements
+
+      - name: Document generator PostgreSQL and rendering integration
+        run: npm run test:document-generator
+
       - name: TypeScript validation
         run: npm run typecheck
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, ArrowRight, Inbox, Send, CheckCheck } from "lucide-react";
 import {
   Badge,
@@ -29,12 +29,15 @@ import {
   registerSecretariatLetter,
 } from "@/app/actions/secretariat-letters";
 
+import { SecretariatLetterCorrection, LetterSubmitButton } from "@/components/secretariat-letter-correction";
+
 type Direction = "masuk" | "keluar";
 type LetterStatus = "baru" | "diproses" | "selesai";
 
 export interface SecretariatLetter {
   id: string;
   reference_no: string;
+  version: string;
   direction: Direction;
   number: string | null;
   subject: string;
@@ -85,8 +88,13 @@ function Inner({
   canGenerateDocuments: boolean;
 }) {
   const { q } = useSearch();
+  const [statusFilter, setStatusFilter] = useState("semua");
   const [dir, setDir] = useState<Direction>("masuk");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<SecretariatLetter | null>(null);
+  useEffect(() => {
+    if (result) { setOpen(false); setEditing(null); }
+  }, [result, initialRows]);
 
   const counts = {
     masuk: initialRows.filter((letter) => letter.direction === "masuk").length,
@@ -100,6 +108,7 @@ function Inner({
     () =>
       initialRows
         .filter((letter) => letter.direction === dir)
+        .filter((letter) => statusFilter === "semua" || letter.status === statusFilter)
         .filter((letter) =>
           match(
             `${letter.reference_no} ${letter.number ?? ""} ${letter.subject} ${letter.counterpart} ${letter.assignee}`,
@@ -107,17 +116,19 @@ function Inner({
           ),
         )
         .sort((a, b) => b.date.localeCompare(a.date)),
-    [initialRows, dir, q],
+    [initialRows, dir, q, statusFilter],
   );
 
   const messages: Record<string, { tone: "success" | "warning" | "danger"; text: string }> = {
     created: { tone: "success", text: "Registrasi surat berhasil disimpan dan tercatat pada audit." },
+    corrected: { tone: "success", text: "Koreksi register disimpan bersama audit. Naskah yang sudah dibuat tidak diubah otomatis." },
+    "correction-blocked": { tone: "warning", text: "Koreksi tidak disimpan: data berubah, isian sama, atau surat sudah selesai. Muat ulang sebelum mencoba kembali." },
     updated: { tone: "success", text: "Status surat berhasil diperbarui." },
     duplicate: { tone: "danger", text: "Nomor surat ini sudah tercatat untuk arah surat yang sama." },
     transition: { tone: "warning", text: "Status telah berubah atau transisi yang diminta tidak diperbolehkan." },
     invalid: { tone: "danger", text: "Data registrasi tidak valid. Periksa kembali isian." },
     unavailable: { tone: "danger", text: "Organisasi belum tersedia untuk menyimpan registrasi." },
-    error: { tone: "danger", text: "Registrasi belum tersimpan. Periksa koneksi dan coba kembali." },
+    error: { tone: "danger", text: "Perubahan belum tersimpan. Periksa koneksi dan coba kembali." },
   };
 
   return (
@@ -200,16 +211,21 @@ function Inner({
             { key: "keluar", label: "Keluar", count: counts.keluar },
           ]}
         />
+        <label className="text-xs text-muted">Status surat
+          <select aria-label="Status surat" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="sb-input ml-2 min-h-11">
+            <option value="semua">Semua status</option><option value="baru">Baru</option><option value="diproses">Diproses</option><option value="selesai">Selesai</option>
+          </select>
+        </label>
         <SearchBox placeholder="Cari nomor, perihal, pengirim…" className="w-full sm:w-[320px]" />
       </div>
 
       <Card className="mt-4">
         <CardHeader
           title={dir === "masuk" ? "Surat masuk" : "Surat keluar"}
-          subtitle="Urut tanggal terbaru · status diperbarui melalui tindakan tercatat"
+          subtitle="Maksimal 500 surat terbaru · pencarian dan ringkasan mengikuti data yang dimuat"
           action={<Badge tone="neutral">{list.length} baris</Badge>}
         />
-        <div className="sb-scroll">
+        <div className="sb-scroll hidden md:block">
           <table className="sb-table min-w-[930px]">
             <thead>
               <tr>
@@ -219,7 +235,7 @@ function Inner({
                 <th>Tanggal</th>
                 <th>PIC</th>
                 <th>Status</th>
-                <th>Naskah</th>
+                <th>Naskah / koreksi</th>
               </tr>
             </thead>
             <tbody>
@@ -277,6 +293,7 @@ function Inner({
                     )}
                   </td>
                   <td className="whitespace-nowrap">
+                    {canWrite && letter.status !== "selesai" ? <button type="button" onClick={() => setEditing(letter)} className="mb-2 block min-h-11 font-semibold text-primary-700">Koreksi data</button> : null}
                     {canGenerateDocuments && letter.direction === "keluar" ? (
                       <Link
                         href={"/app/sekretariat/template/TPL-KEL?source_letter_id=" + letter.id}
@@ -291,6 +308,21 @@ function Inner({
             </tbody>
           </table>
         </div>
+        <div className="divide-y divide-line md:hidden">
+          {list.map(letter => <article key={letter.id} className="min-w-0 break-words p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{letter.subject}</h2><Badge tone={letter.status === "selesai" ? "success" : "warning"}>{letter.status}</Badge></div>
+            <p className="mt-1 text-xs text-muted">{letter.counterpart} · {formatDateID(letter.date, "short")}</p>
+            <p className="mt-1 text-xs text-muted">{letter.number ?? "Nomor resmi belum diisi"} · {letter.reference_no}</p>
+            <p className="mt-1 text-xs">PIC {letter.assignee}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {canWrite && letter.status !== "selesai" ? <>
+                <button type="button" onClick={() => setEditing(letter)} className="sb-btn sb-btn-outline min-h-11">Koreksi data</button>
+                <form action={advanceSecretariatLetter}><input type="hidden" name="id" value={letter.id} /><input type="hidden" name="next" value={letter.status === "baru" ? "diproses" : "selesai"} /><LetterSubmitButton>{letter.status === "baru" ? "Mulai proses" : "Tandai selesai"}</LetterSubmitButton></form>
+              </> : null}
+              {canGenerateDocuments && letter.direction === "keluar" ? <Link href={"/app/sekretariat/template/TPL-KEL?source_letter_id=" + letter.id} className="sb-btn sb-btn-outline min-h-11">{letter.document_id ? "Buka naskah" : "Susun naskah"}</Link> : null}
+            </div>
+          </article>)}
+        </div>
         {list.length === 0 ? <NoRows q={q} /> : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-4 py-2.5">
           <Badge tone="neutral">Nomor resmi tidak diada-adakan</Badge>
@@ -300,6 +332,9 @@ function Inner({
         </div>
       </Card>
 
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Koreksi register surat" description="Perubahan memerlukan alasan dan dicatat pada audit.">
+        {editing ? <SecretariatLetterCorrection key={editing.id + editing.version} letter={editing} /> : null}
+      </Modal>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
@@ -308,9 +343,7 @@ function Inner({
         footer={
           <>
             <Btn variant="ghost" onClick={() => setOpen(false)}>Batal</Btn>
-            <button type="submit" form="secretariat-letter-form" className="sb-btn sb-btn-primary">
-              Simpan registrasi
-            </button>
+
           </>
         }
       >
@@ -359,10 +392,11 @@ function Inner({
               )}
             </Field>
           </div>
-          <p className="text-[11px] text-muted2">
-            Tanggal registrasi menggunakan tanggal lokal organisasi. Setiap pencatatan dan perubahan
-            status masuk ke jejak audit.
-          </p>
+          <Field label="Tanggal surat" hint="Kosongkan untuk tanggal lokal organisasi hari ini; tanggal pencatatan sistem tetap tersimpan terpisah.">
+            {(id) => <TextInput id={id} type="date" name="letter_date" min="1900-01-01" />}
+          </Field>
+          <p className="text-[11px] text-muted2">Setiap pencatatan dan perubahan status masuk ke jejak audit. Status selesai bukan bukti surat telah diterima tujuan; catat bukti penyerahan melalui prosedur organisasi.</p>
+          <LetterSubmitButton>Simpan registrasi</LetterSubmitButton>
         </form>
       </Modal>
     </div>

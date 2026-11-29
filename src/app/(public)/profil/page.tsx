@@ -1,6 +1,7 @@
+import Link from "next/link";
 import type { Metadata } from "next";
-import { Building2, Network } from "lucide-react";
-import { Badge, Card, CardHeader, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { Building2, Network, ArrowUpRight, Sprout } from "lucide-react";
+import { Badge, Card, CardHeader, EmptyState, Notice } from "@/components/ui";
 import { getV9Sql, rowsFromResult } from "@/lib/db";
 import { loadPublicData } from "@/lib/public-data";
 import { PublicDataUnavailable } from "@/components/public-data-unavailable";
@@ -70,28 +71,28 @@ export default async function ProfilPage() {
     { organization: null as PublicOrganization | null, fields: [] as PublicField[] },
   );
 
-  if (loaded.unavailable) {
-    return (
-      <div className="sb-shell py-12">
-        <PageHeader eyebrow="Profil organisasi" title="Tentang Srikandi Buana" description={profileContent.intro || "Informasi kelembagaan yang telah dicatat pada registry organisasi."} />
-        <PublicDataUnavailable resource="Profil organisasi" retryHref="/profil" />
-      </div>
-    );
-  }
-
   const { organization, fields } = loaded.data;
 
   return (
     <div className="sb-shell py-12">
-      <PageHeader
-        eyebrow="Profil organisasi"
-        title={organization?.short_name ?? "Srikandi Buana"}
-        description={profileContent.intro || "Identitas organisasi dan mandat bidang ditampilkan berdasarkan registry yang tersimpan. Informasi sejarah, jumlah anggota, dan susunan personal tidak diganti dengan catatan contoh."}
-      />
+      <section className="relative overflow-hidden rounded-[28px] bg-[#113c2b] text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-96 w-96 rounded-full border-[56px] border-white/5" />
+        <div className="relative grid gap-8 p-6 sm:p-10 lg:grid-cols-[1.45fr_1fr] lg:p-12">
+          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[.22em] text-[#e6c56a]">Kenali organisasi kami</p><h1 className="mt-5 break-words font-display text-4xl font-semibold leading-tight sm:text-5xl">{organization?.short_name || siteSettings.identity.siteName}</h1><p className="mt-3 text-lg text-white/85">{siteSettings.identity.tagline}</p><p className="mt-5 max-w-xl text-sm leading-7 text-white/70">{profileContent.intro || "Kenali identitas kelembagaan, arah gerak, dan bidang kegiatan Srikandi Buana. Informasi resmi ditampilkan sesuai catatan organisasi yang tersedia."}</p>
+            <div className="mt-7 flex flex-wrap gap-3">{siteSettings.features.membershipInterest ? <Link href="/gabung" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#e6c56a] px-5 text-sm font-semibold text-[#123c2b]">Tumbuh bersama kami <ArrowUpRight size={17} /></Link> : null}<Link href="/kontak" className="inline-flex min-h-12 items-center rounded-xl border border-white/30 px-5 text-sm font-semibold">Hubungi organisasi</Link></div>
+          </div>
+          <div className="relative flex flex-col justify-end rounded-2xl border border-white/15 bg-white/5 p-5 sm:p-6">
+            <Sprout size={42} strokeWidth={1.3} className="mb-6 text-[#e6c56a]" aria-hidden="true" /><p className="font-display text-2xl leading-snug">Kenal lebih dekat.<br />Bergerak bersama.</p>
+            <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/15 pt-5"><div><p className="font-display text-3xl">{loaded.unavailable ? "—" : fields.length}</p><p className="mt-1 text-xs text-white/65">Bidang aktif tercatat</p></div><div><Building2 size={24} className="mb-2 text-[#e6c56a]" /><p className="text-xs leading-relaxed text-white/65">Identitas dan mandat dari registry organisasi</p></div></div>
+          </div>
+        </div>
+      </section>
+      {loaded.unavailable ? <div className="mt-6"><PublicDataUnavailable resource="Profil organisasi" retryHref="/profil" /></div> : null}
+      {organization ? <nav aria-label="Jelajahi profil organisasi" className="mt-5 flex flex-wrap gap-2">{[["identitas", "Identitas"], ["arah-gerak", "Visi & misi"], ["bidang", "Bidang kegiatan"]].filter(([id]) => id !== "arah-gerak" || profileContent.vision || profileContent.missions.some(m=>m.trim())).map(([id,label])=><a key={id} href={`#${id}`} className="sb-btn sb-btn-outline min-h-11">{label}</a>)}</nav> : null}
 
       {organization ? (
         <>
-          <Card className="mt-6">
+          <section id="identitas" className="scroll-mt-24"><Card className="mt-6">
             <CardHeader title="Identitas kelembagaan" action={<Badge tone={organization.status === "active" ? "success" : "warning"}>{organization.status}</Badge>} />
             <dl className="divide-y divide-line">
               <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
@@ -107,12 +108,12 @@ export default async function ProfilPage() {
                 <dd className="max-w-[70%] text-right text-[12px] text-ink2">{organization.address ?? "Belum dicatat"}</dd>
               </div>
             </dl>
-          </Card>
+          </Card></section>
 
           {profileContent.vision || profileContent.missions.some((mission) => mission.trim()) ? (
-            <section className="mt-8 grid gap-4 lg:grid-cols-2">
-              {profileContent.vision.trim() ? <Card className="p-5">
-                <h2 className="font-display text-[21px] font-semibold text-ink">Visi organisasi</h2>
+            <section id="arah-gerak" className="mt-8 grid scroll-mt-24 gap-4 lg:grid-cols-2">
+              {profileContent.vision.trim() ? <Card className="border-primary-200 bg-[#f3f7ef] p-6 sm:p-8">
+                <p className="sb-label mb-3">Arah yang kami tuju</p><h2 className="font-display text-[21px] font-semibold text-ink">Visi organisasi</h2>
                 <p className="mt-3 text-[12.5px] leading-relaxed text-ink2">{profileContent.vision}</p>
               </Card> : null}
               {profileContent.missions.some((mission) => mission.trim()) ? <Card className="p-5">
@@ -125,7 +126,7 @@ export default async function ProfilPage() {
           ) : null}
           {safeMapUrl ? <div className="mt-4"><a href={safeMapUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-[11.5px] font-semibold text-primary-700 hover:bg-paper"><Building2 size={14} /> Buka lokasi pada peta</a></div> : null}
 
-          <section className="mt-8">
+          <section id="bidang" className="mt-8 scroll-mt-24">
             <div className="flex items-center gap-2">
               <Network size={17} className="text-muted2" />
               <h2 className="font-display text-[22px] font-semibold text-ink">Bidang terdaftar</h2>
@@ -134,7 +135,7 @@ export default async function ProfilPage() {
             {fields.length ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {fields.map((field) => (
-                  <Card key={field.field_key} className="p-4">
+                  <Card key={field.field_key} className="border-t-4 border-t-primary-600 p-5 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-[13px] font-semibold text-ink">{field.name}</h3>
                       <Badge tone="success">Terdaftar aktif</Badge>
@@ -158,11 +159,12 @@ export default async function ProfilPage() {
             </Notice>
           </div>
         </>
-      ) : (
+      ) : !loaded.unavailable ? (
         <div className="mt-6">
           <EmptyState icon={<Building2 size={24} />} title="Profil organisasi belum tersedia" body="Tidak ditemukan organisasi aktif dengan identitas publik pada registry." />
         </div>
-      )}
+      ) : null}
+      <section className="mt-10 flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-line bg-white p-5 sm:p-8"><div className="max-w-xl"><p className="sb-label">Terhubung dengan kami</p><h2 className="mt-2 font-display text-2xl font-semibold">Mulai dari percakapan yang baik.</h2><p className="mt-2 text-sm leading-relaxed text-muted">Tanyakan kegiatan, proses bergabung, atau peluang kerja sama langsung kepada organisasi.</p></div><Link href="/kontak" className="sb-btn sb-btn-primary min-h-11">Buka kontak <ArrowUpRight size={16} /></Link></section>
     </div>
   );
 }

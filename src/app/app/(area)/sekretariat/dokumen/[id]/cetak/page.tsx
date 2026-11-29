@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileCheck2, FileEdit, LockKeyhole } from "lucide-react";
+import { ArrowLeft, FileEdit, LockKeyhole } from "lucide-react";
 import { Badge, Card, Notice } from "@/components/ui";
-import { DocumentPrintButton } from "@/components/secretariat-document-print-actions";
-import { finalizeSecretariatDocument } from "@/app/actions/secretariat-documents";
+import { SecretariatDocumentSheet } from "@/components/secretariat-document-sheet";
+import { DocumentPrintButton, EndorseDocumentButton } from "@/components/secretariat-document-print-actions";
+import { endorseSecretariatDocument } from "@/app/actions/document-endorsements";
+import { canEndorseDocument, ENDORSEMENT_ROLE_LABELS } from "@/lib/document-endorsement-policy";
+import { getDocumentEndorsement, documentEndorsementQr, documentVerificationUrl } from "@/lib/document-endorsements";
 import { getV9Sql, rowsFromResult } from "@/lib/db";
 import { can, requireIdentity } from "@/lib/session";
 import { formatDateID } from "@/lib/format";
@@ -13,6 +16,9 @@ export const metadata = { title: "Dokumen Hasil Generator" };
 
 interface GeneratedDocumentRow {
   id: string;
+  generation_id: string;
+  version: string;
+  finalized_at: string | null;
   reference_no: string;
   number: string | null;
   title: string;
@@ -25,11 +31,6 @@ interface GeneratedDocumentRow {
   revision_no: number;
   content_json: GeneratedDocumentContent;
   has_file: boolean;
-}
-
-function displayValue(value: string, type: string): string {
-  if (type !== "date" || !value) return value;
-  return formatDateID(value, "long");
 }
 
 export default async function SecretariatGeneratedDocumentPage({
@@ -51,6 +52,9 @@ export default async function SecretariatGeneratedDocumentPage({
     SELECT
       document.id::text AS id,
       document.reference_no,
+      document.updated_at::text AS version,
+      document.finalized_at::text AS finalized_at,
+      generation.id::text AS generation_id,
       document.number,
       document.title,
       document.document_date::text AS document_date,
@@ -67,7 +71,7 @@ export default async function SecretariatGeneratedDocumentPage({
       ) AS has_file
     FROM v9.secretariat_documents AS document
     INNER JOIN LATERAL (
-      SELECT template_code, content_json, revision_no
+      SELECT id, template_code, content_json, revision_no
       FROM v9.secretariat_document_generations
       WHERE document_id = document.id
       ORDER BY revision_no DESC
@@ -88,9 +92,30 @@ export default async function SecretariatGeneratedDocumentPage({
 
   const generated = document.content_json;
   const canWrite = can(identity, "secretariat:documents:write");
-  const canFinalize = can(identity, "secretariat:documents:write") &&
-    (document.visibility !== "publik" || (document.has_file && can(identity, "documents:publish")));
+  const maySign = document.visibility !== "publik" && canEndorseDocument(identity.roleKey, document.template_code, "routine");
+  let endorsement;
+  let endorsementUnavailable = false;
+  let verificationOrigin = "";
+  try {
+    verificationOrigin = new URL(documentVerificationUrl("0".repeat(64))).origin;
+    const receipts = rowsFromResult<{ verification_token: string }>(await sql`
+      SELECT verification_token FROM v9.secretariat_document_endorsements
+      WHERE document_id = ${document.id} AND organization_id = ${identity.organizationId}
+      ORDER BY signed_at DESC LIMIT 1
+    `);
+    const receipt = receipts[0] ? await getDocumentEndorsement(receipts[0].verification_token) : null;
+    if (receipt?.is_current && document.status === "final" && receipt.generation_id === document.generation_id &&
+        receipt.revision_no === document.revision_no && document.finalized_at &&
+        document.finalized_at === receipt.signed_at) endorsement = {
+      name: receipt.signer_name, role: ENDORSEMENT_ROLE_LABELS[receipt.signer_role],
+      signedAt: receipt.signed_at, id: receipt.id,
+      qr: await documentEndorsementQr(receipt.verification_token),
+      url: documentVerificationUrl(receipt.verification_token),
+      hash: receipt.content_sha256.trim(),
+    };
+  } catch { endorsementUnavailable = true; }
   const notices: Record<string, string> = {
+    endorsed: "Dokumen disahkan oleh akun pejabat berwenang. QR verifikasi disertakan pada hasil cetak.",
     created: "Draf hasil generator berhasil dibuat dan disimpan pada Register Dokumen.",
     revised: "Revisi isi tersimpan sebagai versi baru. Dokumen kembali ke status draf untuk pemeriksaan ulang.",
   };
@@ -129,101 +154,50 @@ export default async function SecretariatGeneratedDocumentPage({
         </div>
       ) : null}
 
-      <article id="sb-generated-document-print" className="mx-auto w-full max-w-[210mm] border border-line bg-white px-7 py-9 shadow-sm sm:px-12 sm:py-12 print:max-w-none print:border-0 print:px-0 print:py-0 print:shadow-none">
-        {document.status === "draft" ? (
-          <div className="mb-5 border-2 border-rose-700 px-3 py-2 text-center text-[12px] font-extrabold uppercase tracking-[0.18em] text-rose-800">
-            DRAF — BELUM DISAHKAN
-          </div>
-        ) : null}
-        <header className="border-b-2 border-black pb-4 text-center text-black">
-          <h1 className="text-[18px] font-bold uppercase tracking-wide sm:text-[20px]">
-            {generated.organization.shortName}
-          </h1>
-          <p className="mt-1 text-[12px] font-semibold uppercase">{generated.organization.legalName}</p>
-          {generated.organization.address ? (
-            <p className="mt-1 text-[10px] leading-relaxed">{generated.organization.address}</p>
-          ) : null}
-        </header>
+      <div className="mb-4 grid gap-4 print:hidden sm:grid-cols-2">
+        <Card><div className="space-y-2 p-4 text-sm">
+          <h2 className="font-semibold">Lokasi hasil & akses aplikasi</h2>
+          <p><strong>Tersimpan:</strong> Register Dokumen Sekretariat · {document.reference_no} · revisi {document.revision_no}.</p>
+          <p><strong>Akses:</strong> {document.visibility === "terbatas" ? "Akun organisasi yang sama dengan izin Sekretariat dan role Administrator Platform/Organisasi, Ketua, atau Sekretaris." : "Akun organisasi yang sama dengan izin baca Sekretariat. Bukan seluruh anggota atau mitra."}</p>
+          <p><strong>PDF:</strong> gunakan Cetak / Simpan PDF lalu pilih tujuan pada dialog browser. File PDF tidak otomatis tersimpan ke Cloudinary atau dikirim ke penerima.</p>
+          {generated.source ? <p className="text-xs text-muted">Sumber operasional: {generated.source.reference ?? "Referensi internal"}</p> : null}
+        </div></Card>
+        <Card><div className="space-y-2 p-4 text-sm">
+          <h2 className="font-semibold">Rencana penerima & penyerahan</h2>
+          <p className="whitespace-pre-wrap"><strong>Penerima yang dicatat:</strong> {generated.distribution?.recipients || "Belum tercatat pada revisi lama; buat revisi untuk melengkapi."}</p>
+          <p><strong>Penanganan:</strong> {generated.distribution?.channel === "manual" ? "Penyerahan manual setelah pemeriksaan dan pengesahan." : "Pemeriksaan internal; belum untuk dikirim."}</p>
+          {generated.distribution?.note ? <p className="whitespace-pre-wrap">{generated.distribution.note}</p> : null}
+          <p className="text-xs text-muted">Rencana bukan bukti pengiriman atau izin membuka aplikasi. Generator tidak mengirim email/WhatsApp. Pengurus wajib memeriksa dasar penyerahan dan klasifikasi data sebelum menyerahkan salinan.</p>
+        </div></Card>
+      </div>
+      {endorsementUnavailable ? <div className="mb-4 print:hidden"><Notice tone="danger" title="Pengesahan belum dapat diperiksa">Jangan menerbitkan salinan ini sebagai surat sah. Periksa migrasi 0045 dan koneksi verifikasi lalu muat ulang.</Notice></div> : null}
+      {document.status === "final" && !endorsement ? <div className="mb-4 print:hidden"><Notice tone="warning" title="Belum ada pengesahan QR yang berlaku">Status final lama bukan pengesahan berbasis akun. Buat revisi draf dan ajukan kepada Ketua/Sekretaris yang berwenang.</Notice></div> : null}
+      <SecretariatDocumentSheet content={generated} number={document.number} date={document.document_date}
+        reference={document.reference_no} revision={document.revision_no} draft={!endorsement} endorsement={endorsement} />
 
-        <div className="mt-5 flex flex-wrap items-start justify-between gap-2 text-[10px] text-black">
-          <div>
-            <p>Nomor: {document.number ?? "................................"}</p>
-            <p>Lampiran: —</p>
-            <p>Perihal: {generated.title}</p>
-          </div>
-          <div className="text-right">
-            <p>{formatDateID(document.document_date, "long")}</p>
-            <p className="mt-1 font-mono text-[9px] text-neutral-500">Ref. {document.reference_no}</p>
-            {generated.source ? (
-              <p className="mt-1 text-[9px] text-neutral-500">
-                Sumber operasional: {
-                  generated.source.kind === "meeting" ? "Agenda rapat" :
-                  generated.source.kind === "minutes" ? "Revisi notulen" :
-                  generated.source.kind === "letter" ? "Register surat keluar" :
-                  generated.source.kind === "field_activity" ? "Kegiatan bidang" : "Program bidang"
-                } · {generated.source.reference ?? "Referensi internal"}
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="mt-7 text-center text-black">
-          <p className="text-[14px] font-bold uppercase underline underline-offset-4">{generated.documentHeading}</p>
-          <h2 className="mt-2 text-[13px] font-semibold uppercase">{generated.title}</h2>
-          {document.number ? <p className="mt-1 text-[10.5px]">Nomor: {document.number}</p> : null}
-        </div>
-
-        <div className="mt-7 space-y-5 text-[11.5px] leading-[1.7] text-black">
-          {generated.groups.map((group, index) => (
-            <section key={group.title}>
-              <h3 className="mb-2 text-[11.5px] font-bold">{group.title}</h3>
-              <div className="space-y-2.5">
-                {group.fields.map((field) => (
-                  <div key={field.key} className={field.type === "textarea" ? "space-y-1" : "grid gap-2 sm:grid-cols-[170px_1fr]"}>
-                    <div className="font-semibold">{field.label}</div>
-                    <div className="whitespace-pre-wrap break-words">{displayValue(field.value, field.type)}</div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-
-        <footer className="mt-12 flex justify-end text-[11.5px] leading-relaxed text-black">
-          <div className="min-w-[210px] text-center">
-            <p>{generated.ownerLabel}</p>
-            <div className="my-12" />
-            <p className="font-semibold underline underline-offset-2">{generated.organization.shortName}</p>
-            <p className="mt-1 text-[9px] text-neutral-500">Penanggung jawab / penyusun</p>
-          </div>
-        </footer>
-
-        <div className="mt-8 border-t border-neutral-300 pt-2 text-[8.5px] text-neutral-500">
-          Dokumen tersimpan pada Register Sekretariat · {document.reference_no} · Revisi isi {document.revision_no}
-        </div>
-      </article>
-
-      {document.status === "draft" && canFinalize ? (
-        <Card className="mt-4 print:hidden">
-          <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-[12px] font-semibold text-ink">Finalisasi melalui Register Dokumen</h2>
-              <p className="mt-1 text-[10.5px] text-muted">Finalisasi mengunci status dokumen dan mencatat pengguna serta waktu pemeriksaan.</p>
-            </div>
-            <form action={finalizeSecretariatDocument}>
-              <input type="hidden" name="document_id" value={document.id} />
-              <button type="submit" className="sb-btn sb-btn-primary">
-                <FileCheck2 size={14} /> Finalkan dokumen
-              </button>
-            </form>
-          </div>
-        </Card>
+      {document.status === "draft" ? (
+        <Card className="mt-4 print:hidden"><div className="space-y-3 p-4">
+          <h2 className="text-sm font-semibold">Pengesahan surat melalui akun pejabat</h2>
+          <p className="text-xs leading-relaxed text-muted">Ketua dapat mengesahkan dokumen. Sekretaris hanya undangan dan surat keluar administratif rutin; keputusan, mandat, perjanjian, dan surat strategis harus oleh Ketua. Nomor resmi wajib diisi. Pengesahan generator tersedia untuk dokumen internal/terbatas; publikasi file website adalah proses terpisah. Pengesahan mengikat revisi yang sedang diperiksa, bukan tanda tangan tersertifikasi atau pengiriman otomatis.</p>
+          {verificationOrigin ? <p className="text-xs text-muted">Domain verifikasi QR: {verificationOrigin}. Endpoint tersebut harus memakai database yang sama dengan aplikasi pengesahan.</p> : null}
+          {maySign ? <form action={endorseSecretariatDocument} className="space-y-3">
+            <input type="hidden" name="document_id" value={document.id} />
+            <input type="hidden" name="generation_id" value={document.generation_id} />
+            <input type="hidden" name="version" value={document.version} />
+            <label className="block text-sm">Jenis kewenangan surat<select name="letter_kind" defaultValue={document.template_code === "TPL-UND" ? "routine" : "strategic"} className="sb-input mt-1 w-full">
+              <option value="strategic">Strategis / keputusan / mandat / perjanjian — Ketua</option>
+              {['TPL-UND', 'TPL-KEL'].includes(document.template_code) ? <option value="routine">Undangan / administrasi rutin — Ketua atau Sekretaris</option> : null}
+            </select></label>
+            <label className="flex items-start gap-2 text-xs leading-relaxed"><input type="checkbox" name="confirm" value="yes" required className="mt-1" /><span>Saya, {identity.name} ({ENDORSEMENT_ROLE_LABELS[identity.roleKey]}), telah memeriksa isi, nomor, penerima, dan klasifikasi surat ini; saya berwenang serta menyetujui pengesahan revisi {document.revision_no}.</span></label>
+            <EndorseDocumentButton disabled={!document.number || endorsementUnavailable} />
+          </form> : <p className="text-sm font-semibold">Minta Ketua atau Sekretaris yang berwenang membuka halaman ini dengan akunnya sendiri. Administrator tidak dapat menandatangani sebagai pejabat. Jika visibilitas publik, siapkan dahulu sebagai internal/terbatas; pengesahan generator tidak otomatis menerbitkan berkas di website.</p>}
+        </div></Card>
       ) : null}
 
       {document.visibility === "terbatas" ? (
         <div className="mt-4 print:hidden">
           <Notice tone="warning" title="Dokumen terbatas">
-            <LockKeyhole size={13} className="mr-1 inline" /> Dokumen ini hanya dapat dibuka oleh Ketua, Administrator Organisasi, dan Sekretaris.
+            <LockKeyhole size={13} className="mr-1 inline" /> Dokumen ini memerlukan izin Sekretariat pada organisasi yang sama serta role Ketua, Administrator Platform/Organisasi, atau Sekretaris. Nama penerima tidak memberikan akses otomatis.
           </Notice>
         </div>
       ) : null}

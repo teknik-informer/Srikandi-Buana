@@ -5,11 +5,15 @@ import { redirect } from "next/navigation";
 import { getV9Sql } from "@/lib/db";
 import { requireIdentity } from "@/lib/session";
 
+import { isLetterDate } from "@/lib/secretariat-letter-input";
+
 const LETTER_STATUSES = ["baru", "diproses", "selesai"] as const;
 type LetterStatus = (typeof LETTER_STATUSES)[number];
 
 export async function registerSecretariatLetter(formData: FormData): Promise<void> {
   const identity = await requireIdentity("secretariat:letters:write");
+  const letterDate = String(formData.get("letter_date") ?? "").trim();
+  if (letterDate && !isLetterDate(letterDate)) redirect("/app/sekretariat/surat?result=invalid");
   const direction = String(formData.get("direction") ?? "").trim();
   const subject = String(formData.get("subject") ?? "").trim().replace(/\s+/g, " ");
   const counterpart = String(formData.get("counterpart") ?? "").trim().replace(/\s+/g, " ");
@@ -32,9 +36,9 @@ export async function registerSecretariatLetter(formData: FormData): Promise<voi
     redirect("/app/sekretariat/surat?result=invalid");
   }
 
-  const sql = getV9Sql();
   let created = false;
   try {
+    const sql = getV9Sql();
     const result = await sql`
       WITH organization AS (
         SELECT id, timezone
@@ -62,13 +66,13 @@ export async function registerSecretariatLetter(formData: FormData): Promise<voi
           NULLIF(${number}, ''),
           ${subject},
           ${counterpart},
-          (now() AT TIME ZONE organization.timezone)::date,
+          COALESCE(NULLIF(${letterDate}, '')::date, (now() AT TIME ZONE organization.timezone)::date),
           'baru',
           ${assignee},
           ${identity.userId},
           ${identity.userId}
         FROM organization
-        RETURNING id, reference_no, organization_id, direction, number, subject, counterpart, status
+        RETURNING id, reference_no, organization_id, direction, number, subject, counterpart, status, letter_date
       ),
       audit AS (
         INSERT INTO v9.audit_events (
@@ -91,7 +95,8 @@ export async function registerSecretariatLetter(formData: FormData): Promise<voi
             'number', inserted.number,
             'subject', inserted.subject,
             'counterpart', inserted.counterpart,
-            'status', inserted.status
+            'status', inserted.status,
+            'letter_date', inserted.letter_date
           )
         FROM inserted
         RETURNING id
@@ -137,6 +142,8 @@ export async function advanceSecretariatLetter(formData: FormData): Promise<void
     redirect("/app/sekretariat/surat?result=invalid");
   }
 
+  let rows: unknown[] = [];
+  try {
   const sql = getV9Sql();
   const result = await sql`
     WITH target AS (
@@ -187,7 +194,11 @@ export async function advanceSecretariatLetter(formData: FormData): Promise<void
     INNER JOIN audit ON true
   `;
 
-  const rows = Array.isArray(result) ? result : (result as unknown as { rows: unknown[] }).rows;
+  rows = Array.isArray(result) ? result : (result as unknown as { rows: unknown[] }).rows;
+  } catch {
+    console.error("[secretariat-letter] Status update failed");
+    redirect("/app/sekretariat/surat?result=error");
+  }
   if (!rows?.length) {
     redirect("/app/sekretariat/surat?result=transition");
   }

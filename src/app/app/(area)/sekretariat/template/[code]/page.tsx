@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { FilePlus2, Save, ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
+import { GeneratorSubmitButton } from "@/components/secretariat-document-print-actions";
 import { Badge, Card, CardHeader, Notice, PageHeader } from "@/components/ui";
 import { saveGeneratedSecretariatDocument } from "@/app/actions/secretariat-documents";
 import { getV9Sql, rowsFromResult } from "@/lib/db";
@@ -597,19 +598,19 @@ export default async function SecretariatTemplateBuilderPage({
   }
 
   const resultNotices: Record<string, { tone: "success" | "warning" | "danger"; text: string }> = {
-    invalid: { tone: "danger", text: "Periksa kembali kolom wajib dan format tanggal." },
-    duplicate: { tone: "danger", text: "Nomor surat resmi tersebut sudah terdaftar pada organisasi." },
+    invalid: { tone: "danger", text: "Periksa kolom wajib, rencana penerima, cara penanganan, dan format tanggal." },
+    duplicate: { tone: "danger", text: "Nomor resmi atau dokumen dari sumber ini sudah terdaftar, atau revisi berubah bersamaan. Periksa Register Dokumen sebelum membuat ulang." },
     "too-long": { tone: "warning", text: "Isi dokumen terlalu panjang. Ringkas keterangan sebelum disimpan." },
     error: { tone: "danger", text: "Dokumen belum berhasil disimpan. Tidak ada perubahan yang dinyatakan berhasil." },
     unavailable: { tone: "warning", text: "Register dokumen tidak tersedia atau catatan sudah berubah." },
     "source-invalid": { tone: "danger", text: "Sumber dokumen tidak ditemukan, tidak sesuai organisasi, atau tidak cocok dengan jenis template." },
   };
   const resultNotice = search?.result ? resultNotices[search.result] : undefined;
-  const documentTitle = existing?.title ?? sourceTitle ??
-    (template.code === "TPL-UND" ? "Undangan Rapat" : template.name);
+  const documentTitle = existing?.title ?? (sourceTitle ||
+    (template.code === "TPL-UND" ? "Undangan Rapat" : template.name));
   const documentNumber = existing?.number ?? sourceNumber;
-  const documentDate = existing?.document_date ?? sourceDate ?? dateToday(organization.timezone);
-  const documentOwner = existing?.owner_label ?? sourceOwner ?? identity.name;
+  const documentDate = existing?.document_date ?? (sourceDate || dateToday(organization.timezone));
+  const documentOwner = existing?.owner_label ?? (sourceOwner || identity.name);
 
   return (
     <div className="pb-10">
@@ -722,6 +723,24 @@ export default async function SecretariatTemplateBuilderPage({
             </div>
           </div>
 
+          <section className="space-y-3 rounded-xl border border-line bg-paper p-4" aria-labelledby="distribution-heading">
+            <h2 id="distribution-heading" className="text-sm font-semibold">Tujuan hasil & rencana penyerahan</h2>
+            <p className="text-xs leading-relaxed text-muted">Hasil disimpan sebagai draf di Register Dokumen, lalu dibuka pada halaman Isi & Cetak. Generator tidak mengirim email/WhatsApp dan tidak memberi akun penerima akses otomatis.</p>
+            <label className="block text-sm" htmlFor="distribution-recipients">Penerima untuk pemeriksaan / penyerahan <span className="text-danger">*</span></label>
+            <textarea id="distribution-recipients" name="distribution_recipients" required minLength={3} maxLength={1500} rows={3}
+              defaultValue={existing?.content_json.distribution?.recipients ?? initialValues.get("penerima") ?? initialValues.get("tujuan") ?? ""}
+              placeholder="Nama/jabatan/instansi yang dituju; satu penerima per baris. Ini rencana distribusi, bukan pemberian izin akses."
+              className="sb-input !h-auto py-2" />
+            <label className="block text-sm" htmlFor="distribution-channel">Cara penanganan hasil</label>
+            <select id="distribution-channel" name="distribution_channel" defaultValue={existing?.content_json.distribution?.channel ?? "internal_review"} className="sb-input">
+              <option value="internal_review">Pemeriksaan internal — belum untuk dikirim</option>
+              <option value="manual">Penyerahan manual setelah diperiksa dan disahkan</option>
+            </select>
+            <label className="block text-sm" htmlFor="distribution-note">Petunjuk penyerahan (opsional)</label>
+            <textarea id="distribution-note" name="distribution_note" maxLength={1500} rows={2} defaultValue={existing?.content_json.distribution?.note ?? ""} className="sb-input !h-auto py-2" />
+            <p className="text-xs leading-relaxed text-muted">Akses internal hanya untuk akun organisasi yang mempunyai izin Sekretariat. Klasifikasi terbatas menambahkan pembatasan role Ketua, Administrator Platform/Organisasi, atau Sekretaris. Anggota dan mitra tidak mendapat akses hanya karena namanya dicantumkan. Klasifikasi bukan bukti persetujuan penyerahan data kepada pihak luar.</p>
+          </section>
+
           <div className="border-t border-line pt-5">
             <div className="mb-4 flex items-start gap-2">
               <FileText size={17} className="mt-0.5 text-primary-700" />
@@ -783,17 +802,14 @@ export default async function SecretariatTemplateBuilderPage({
             <p className="text-[10.5px] leading-relaxed text-muted2">
               Penyimpanan membuat draf pada Register Dokumen. Isi revisi sebelumnya tidak dihapus.
             </p>
-            <button type="submit" className="sb-btn sb-btn-primary shrink-0">
-              {existing ? <Save size={14} /> : <FilePlus2 size={14} />}
-              {existing ? "Simpan revisi isi" : "Buat draf dokumen"}
-            </button>
+            <GeneratorSubmitButton revision={Boolean(existing)} />
           </div>
         </form>
       </Card>
 
       <div className="mt-4">
         <Notice tone="warning" title="Pemeriksaan sebelum finalisasi">
-          Template ini merupakan alat bantu penyusunan, bukan pengesahan keputusan atau pengganti AD/ART.
+          Generator menggantikan penyusunan manual, tetapi menyimpan draf tidak berarti mengesahkan atau mengganti AD/ART. Setelah pemeriksaan, minta Ketua atau Sekretaris yang berwenang mengesahkan dari halaman cetak untuk menerbitkan QR verifikasi. Nama yang diisi di template bukan bukti tanda tangan.
           Pastikan isi, dasar keputusan, nomor resmi, tanggal, serta kewenangan penandatangan sudah diperiksa
           sebelum dokumen difinalkan.
         </Notice>

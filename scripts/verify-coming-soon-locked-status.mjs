@@ -66,16 +66,15 @@ assert.match(portal, /Dataset eksternal masih terkunci/);
 assert.match(portal, /if \(!siteSettings\.features\.externalPortal\) notFound\(\)/);
 assert.match(portal, /Registri grant berbagi data/);
 
-assert.match(notifications, /ComingSoonBadge/);
-assert.match(notifications, /LockKeyhole/);
-assert.match(notifications, /Notifikasi operasional belum diaktifkan/);
+assert.doesNotMatch(notifications, /ComingSoonBadge|Notifikasi operasional belum diaktifkan/);
+assert.match(notifications, /NotificationReadButton/);
+assert.match(notifications, /Notifikasi gagal dimuat/);
 
-for (const marker of ["Form Builder", "Relasi dokumen bidang", "Anggaran formal & realisasi", "Editor pengaturan bidang"]) {
+for (const marker of ["Form Builder", "Relasi dokumen bidang", "Anggaran formal & realisasi"]) {
   assert.ok(fieldNav.includes(marker), "Field navigation must identify " + marker);
   assert.ok(fieldSection.includes(marker), "Field section must show " + marker);
 }
-assert.match(shell, /notices\.length === 0/);
-assert.match(shell, /LockKeyhole size=\{8\}/);
+assert.match(shell, /Buka pusat notifikasi untuk memuat penugasan aktif/);
 
 assert.match(cashBank, /ComingSoonBadge/);
 assert.match(cashBank, /Rekonsiliasi bank/);
@@ -85,7 +84,6 @@ assert.match(receivables, /Sub-ledger invoice/);
 assert.match(receivables, /belum mencatat invoice/);
 assert.match(accountingSettings, /ComingSoonBadge/);
 for (const feature of [
-  "Periode fiskal",
   "Import mutasi bank",
   "Sub-ledger invoice",
   "Pengembalian dana",
@@ -93,6 +91,8 @@ for (const feature of [
 ]) {
   assert.ok(accountingSettings.includes(feature), "Missing pending accounting marker: " + feature);
 }
+assert.match(accountingSettings, /FinancePeriodControls/);
+assert.match(fieldSection, /FieldSettingsForm/);
 assert.match(pos, /ComingSoonBadge/);
 assert.match(pos, /Posting otomatis ke buku besar/);
 assert.match(pos, /Kuitansi pembayaran terpisah dari jurnal penjualan/);

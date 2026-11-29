@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Save, Lock, ShieldCheck, UserRound, Database } from "lucide-react";
+import { Save, Lock, ShieldCheck, UserRound } from "lucide-react";
 import { MEMBER_INTEREST_OPTIONS } from "@/config/member-profile";
 import { Badge, Card, CardHeader, Avatar, Notice } from "@/components/ui";
 import { Btn, Field, TextInput } from "@/components/act";
@@ -212,20 +213,23 @@ export function ProfilClient({
     : "Belum tercatat";
   return (
     <div className="pb-10">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
-        <div>
-          <div className="sb-label mb-1.5">Akun & profil</div>
-          <h1 className="font-display text-[24px] leading-tight font-semibold text-ink sm:text-[27px]">Profil saya</h1>
-          <p className="mt-1.5 max-w-2xl text-[13.5px] text-muted">
-            Data tampilan dan kontak dapat Anda perbarui. Identitas legal serta status keanggotaan resmi tetap dikelola Sekretariat.
-          </p>
+      <section className="relative mb-6 overflow-hidden rounded-3xl bg-[#123c2b] p-5 text-white sm:p-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border-[32px] border-white/5" />
+        <div className="relative flex flex-wrap items-center gap-4">
+          <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-[#e6c56a] font-display text-3xl font-semibold text-[#123c2b]">{(profile.preferredName || profile.legalName).trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('')}</div>
+          <div className="min-w-0 flex-1 break-words"><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#e6c56a]">Ruang pribadi anggota</p><h1 className="mt-2 font-display text-3xl font-semibold">{profile.preferredName || profile.legalName}</h1><p className="mt-1 text-sm text-white/75">{profile.role} · {profile.scope}</p></div>
+          <span className="rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs">{membershipStatus}</span>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-[10.5px] font-medium text-muted">
-          <Database size={12} /> Data organisasi
-        </span>
-      </header>
+        <div className="relative mt-6 grid gap-3 border-t border-white/15 pt-5 sm:grid-cols-3">
+          {[["Nomor anggota", profile.memberNumber ?? "Belum diterbitkan"], ["Bergabung", profile.joinedOn ? formatDateID(profile.joinedOn) : "Belum tercatat"], ["Domisili", saved.village || "Lengkapi desa Anda"]].map(([label,value])=><div key={label} className="min-w-0 break-words"><p className="text-xs text-white/60">{label}</p><p className="mt-1 text-sm font-semibold">{value}</p></div>)}
+        </div>
+        <nav aria-label="Bagian profil" className="relative mt-6 flex flex-wrap gap-2"><a href="#edit-profil" className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-semibold text-[#123c2b]">Perbarui profil</a><a href="#keamanan" className="inline-flex min-h-11 items-center rounded-xl border border-white/30 px-4 text-sm">Keamanan akun</a><Link href="/app/anggota" className="inline-flex min-h-11 items-center px-3 text-sm text-white/80">Kembali ke portal →</Link></nav>
+      </section>
+      <section className="mb-5 grid gap-3 sm:grid-cols-3" aria-label="Panduan profil">
+        {[["Kontak Anda", saved.phone ? "Nomor kontak tersimpan" : "Lengkapi kontak agar petugas dapat menghubungi"], ["Minat & keterampilan", saved.interests.length ? `${saved.interests.length} pilihan tersimpan` : "Pilih sesuai kegiatan yang Anda minati"], ["Data tetap pribadi", "Kontak dan data akun tidak ditampilkan pada profil organisasi publik"]].map(([title,text])=><div key={title} className="rounded-2xl border border-line bg-white p-4"><h2 className="text-sm font-semibold">{title}</h2><p className="mt-1 text-xs leading-relaxed text-muted">{text}</p></div>)}
+      </section>
 
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+      <div id="edit-profil" className="scroll-mt-24 grid gap-4 lg:grid-cols-[1.15fr_1fr]">
         <Card>
           <CardHeader
             title="Data yang dapat Anda ubah"
@@ -311,9 +315,9 @@ export function ProfilClient({
                 ["Status", membershipStatus],
                 ["Tanggal bergabung", profile.joinedOn ? formatDateID(profile.joinedOn) : "Belum tercatat"],
               ].map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <div key={label} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
                   <dt className="text-muted">{label}</dt>
-                  <dd className="text-right font-medium text-ink">{value}</dd>
+                  <dd className="min-w-0 break-all text-right font-medium text-ink">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -333,7 +337,7 @@ export function ProfilClient({
             Anda dapat mengubah nama tampilan, kontak, desa, dan preferensi minat. Data legal dan keputusan keanggotaan hanya berubah melalui peran yang berwenang.
           </div>
 
-          <AccountSecurityCard />
+          <div id="keamanan" className="scroll-mt-24"><AccountSecurityCard /></div>
 
           <div className="flex items-center gap-2 rounded-sb-sm border border-line bg-paper px-3.5 py-2.5 text-[11.5px] text-muted">
             <UserRound size={14} /> Masuk sebagai {profile.role} · {profile.scope}

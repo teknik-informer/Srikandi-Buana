@@ -13,20 +13,44 @@
     "typecheck": "tsc --noEmit",
     "bootstrap:v9-admin": "node scripts/bootstrap-v9-admin.mjs",
     "test:organization-reporting": "node scripts/verify-organization-reporting.mjs",
-    "test:core-shell-contract": "node scripts/verify-core-shell-contract.mjs && node scripts/verify-field-program-lifecycle.mjs && node scripts/verify-secretariat-document-generator.mjs && node scripts/verify-secretariat-source-integration.mjs && node scripts/verify-secretariat-field-report-integration.mjs && node scripts/verify-cloudinary-file-service.mjs && node scripts/verify-public-policy-contract.mjs && node scripts/verify-public-profile-content.mjs && node scripts/verify-file-center-contract.mjs && node scripts/verify-design-theme-contract.mjs && node scripts/verify-coming-soon-locked-status.mjs && node scripts/verify-public-seo-metadata.mjs"
+    "test:core-shell-contract": "node scripts/verify-core-shell-contract.mjs && node scripts/verify-field-program-lifecycle.mjs && node scripts/verify-secretariat-document-generator.mjs && node scripts/verify-secretariat-source-integration.mjs && node scripts/verify-secretariat-field-report-integration.mjs && node scripts/verify-cloudinary-file-service.mjs && node scripts/verify-public-policy-contract.mjs && node scripts/verify-public-profile-content.mjs && node scripts/verify-file-center-contract.mjs && node scripts/verify-design-theme-contract.mjs && node scripts/verify-coming-soon-locked-status.mjs && node scripts/verify-public-seo-metadata.mjs",
+    "test:member-email": "node scripts/test-member-email.mjs",
+    "test:member-onboarding": "node scripts/test-member-onboarding.mjs",
+    "test:member-experience-responsive": "node scripts/test-member-experience-responsive.mjs",
+    "test:notifications": "node scripts/test-task-notifications.mjs",
+    "test:secretariat-letters": "node scripts/test-secretariat-letters.mjs",
+    "test:secretariat-letters-responsive": "node scripts/test-secretariat-letters-responsive.mjs",
+    "test:studio-responsive": "node scripts/test-studio-responsive.mjs",
+    "test:studio-controls": "node scripts/test-studio-controls.mjs",
+    "test:operational-controls": "node scripts/test-operational-controls.mjs",
+    "test:service-actions": "node scripts/test-service-actions.mjs",
+    "test:workspace-responsive": "node scripts/test-workspace-responsive.mjs",
+    "test:document-endorsements": "node scripts/test-document-endorsements.mjs",
+    "test:document-endorsement-layout": "node scripts/test-document-endorsement-layout.mjs",
+    "test:document-generator": "node scripts/test-document-generator.mjs",
+    "test:document-layout": "node scripts/test-document-layout.mjs",
+    "test:activity-email": "node scripts/test-activity-email.mjs",
+    "test:email-studio-responsive": "node scripts/test-email-studio-responsive.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
     "lucide-react": "^0.545.0",
     "next": "^16.4.6",
+    "nodemailer": "^10.6.1",
+    "qrcode": "^1.5.4",
     "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "@neondatabase/serverless": "^1.2.1"
+    "react-dom": "19.2.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.1",
+    "@types/nodemailer": "^8.0.2",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3"
   }

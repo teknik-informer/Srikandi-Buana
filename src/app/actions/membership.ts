@@ -39,6 +39,7 @@ export async function decideMembershipInterest(formData: FormData): Promise<void
       WHERE id = ${id}
         AND organization_id = ${identity.organizationId}
         AND status IN ('submitted', 'under_review')
+        AND EXISTS (SELECT 1 FROM v9.organizations WHERE id = ${identity.organizationId} AND status = 'active')
       FOR UPDATE
     ),
     organization AS (
@@ -61,6 +62,7 @@ export async function decideMembershipInterest(formData: FormData): Promise<void
         FROM v9.people AS person
         WHERE lower(person.full_name) = lower(target.applicant_name)
           AND person.phone = target.phone
+          AND EXISTS (SELECT 1 FROM v9.memberships WHERE person_id = person.id AND organization_id = ${identity.organizationId})
         ORDER BY person.created_at DESC
         LIMIT 1
       ) AS matched ON true

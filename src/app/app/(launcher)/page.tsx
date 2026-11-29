@@ -522,8 +522,8 @@ export default async function AppHome() {
             </Card>
           ) : null}
 
-          <Notice tone="info" title="Notifikasi belum aktif">
-            Pusat notifikasi bersama belum diaktifkan. Halaman ini tidak menampilkan pesan contoh atau status pengiriman yang belum terjadi.
+          <Notice tone="info" title="Notifikasi tugas">
+            <Link href="/app/notifikasi" className="font-semibold underline">Buka pusat notifikasi</Link> untuk melihat penugasan aktif kepada Anda dan menyimpan status baca di server.
           </Notice>
         </div>
       </div>
