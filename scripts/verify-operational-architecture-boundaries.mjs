@@ -15,6 +15,7 @@ const launcher = read("src/app/app/(launcher)/page.tsx");
 const pengurus = read("src/app/app/(area)/pengurus/page.tsx");
 const sekretariat = read("src/app/app/(area)/sekretariat/page.tsx");
 const financeDashboard = read("src/components/finance-dashboard-section.tsx");
+const financeDashboardService = read("src/features/finance/server/dashboard.ts");
 const financeJournal = read("src/components/finance-journal-section.tsx");
 const financeLedger = read("src/components/finance-general-ledger-section.tsx");
 const pos = read("src/app/app/(area)/pos/page.tsx");
@@ -104,10 +105,15 @@ check(
 // Finance screens must resolve identity and query the V9 financial source.
 check(
   financeDashboard.includes('requireIdentity("finance:read")') &&
-    financeDashboard.includes("getV9Sql()") &&
+    financeDashboard.includes("loadFinanceDashboard(identity)") &&
+    !financeDashboard.includes("@/lib/db") &&
+    !financeDashboard.includes("FROM v9.finance_journals") &&
+    financeDashboardService.includes("getV9Sql()") &&
+    financeDashboardService.includes('can(identity, "finance:read")') &&
+    financeDashboardService.includes("identity.organizationId") &&
     financeJournal.includes("getV9Sql()") &&
     financeLedger.includes("getV9Sql()"),
-  "Finance dashboard, journal, and general ledger read from the server-side V9 source.",
+  "Finance dashboard delegates its organization-scoped read model to a permission-checked server service; journal and ledger remain server-backed.",
 );
 
 // POS and member dashboards have explicit server-side identity boundaries.
