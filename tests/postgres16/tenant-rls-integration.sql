@@ -1703,6 +1703,69 @@ INSERT INTO v9.system_settings (
 ON CONFLICT (organization_id, setting_key)
 DO UPDATE SET setting_value=EXCLUDED.setting_value, visibility='public';
 
+-- A portal-only external viewer may consume explicitly public site settings
+-- and the configured public banner, but must not gain operational row access.
+UPDATE v9.role_assignments
+SET role_key='ngo_viewer', scope_kind='organization', scope_unit_id=NULL
+WHERE id='50000000-0000-4000-8000-000000000005';
+
+BEGIN;
+SET LOCAL ROLE v9_app;
+SELECT set_config('v9.session_token_hash', repeat('a',64), true);
+DO $external_public_projection$
+DECLARE
+  public_setting_count integer;
+  asset_count integer;
+  operational_count integer;
+BEGIN
+  SELECT count(*) INTO public_setting_count
+  FROM v9.system_settings
+  WHERE setting_key IN ('public_site','login_page_content','public_policies')
+    AND visibility='public'
+    AND organization_id=v9.get_public_organization_id();
+  IF public_setting_count <> 3 THEN
+    RAISE EXCEPTION 'External viewer should read exactly the three explicitly public site settings.';
+  END IF;
+
+  SELECT count(*) INTO public_setting_count FROM v9.system_settings;
+  IF public_setting_count <> 3 THEN
+    RAISE EXCEPTION 'External viewer must not read private or non-public settings.';
+  END IF;
+
+  SELECT count(*) INTO asset_count FROM v9.file_assets;
+  IF asset_count <> 1 THEN
+    RAISE EXCEPTION 'External viewer should read only the configured public banner asset.';
+  END IF;
+
+  SELECT count(*) INTO operational_count FROM v9.business_products;
+  IF operational_count <> 0 THEN
+    RAISE EXCEPTION 'External viewer must not read operational product records.';
+  END IF;
+
+  SELECT count(*) INTO operational_count FROM v9.secretariat_documents;
+  IF operational_count <> 0 THEN
+    RAISE EXCEPTION 'External viewer must not directly read Secretariat records.';
+  END IF;
+
+  SELECT count(*) INTO operational_count FROM v9.finance_journals;
+  IF operational_count <> 0 THEN
+    RAISE EXCEPTION 'External viewer must not read finance records.';
+  END IF;
+
+  SELECT count(*) INTO operational_count FROM v9.memberships;
+  IF operational_count <> 0 THEN
+    RAISE EXCEPTION 'External viewer must not read membership records.';
+  END IF;
+END
+$external_public_projection$;
+COMMIT;
+
+UPDATE v9.role_assignments
+SET role_key='field_coordinator',
+    scope_kind='unit',
+    scope_unit_id='70000000-0000-4000-8000-000000000007'
+WHERE id='50000000-0000-4000-8000-000000000005';
+
 BEGIN;
 SET LOCAL ROLE v9_app;
 DO $public_banner$
@@ -1857,6 +1920,27 @@ BEGIN
         INTO visible_rows;
       IF visible_rows <> 1 THEN
         RAISE EXCEPTION 'Unauthenticated v9_app must see exactly the configured public banner asset.';
+      END IF;
+    ELSIF table_name = 'system_settings' THEN
+      EXECUTE $query$
+        SELECT count(*) FROM v9.system_settings
+        WHERE NOT (
+          setting_key IN ('public_site','login_page_content','public_policies')
+          AND visibility='public'
+          AND organization_id=v9.get_public_organization_id()
+        )
+      $query$ INTO visible_rows;
+      IF visible_rows <> 0 THEN
+        RAISE EXCEPTION 'Unauthenticated v9_app can read % private/non-public setting row(s).', visible_rows;
+      END IF;
+      EXECUTE $query$
+        SELECT count(*) FROM v9.system_settings
+        WHERE setting_key IN ('public_site','login_page_content','public_policies')
+          AND visibility='public'
+          AND organization_id=v9.get_public_organization_id()
+      $query$ INTO visible_rows;
+      IF visible_rows <> 3 THEN
+        RAISE EXCEPTION 'Unauthenticated v9_app must see exactly the three explicitly public site settings.';
       END IF;
     ELSE
       EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
