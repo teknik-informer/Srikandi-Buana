@@ -10,7 +10,7 @@ The user explicitly confirmed the current branch-scoped Preview V9 connection po
 node scripts/migrate-approved-preview.mjs --apply-approved-0044-0049 && npm run build
 ```
 
-Requires `VERCEL_ENV=preview`, exact current branch and project ID, explicit argument, and the already-approved `V9_DATABASE_URL`. It never tries integration/legacy/Production credentials. Scope rejection occurs before any connection. Existing Vercel sensitive secrets are not read back or printed.
+Requires `VERCEL_ENV=preview`, exact current branch and project ID, explicit argument, and the already-approved `V9_DATABASE_URL`. It never tries integration/legacy/Production credentials. If an authorized operator supplies a separate sensitive branch-scoped `V9_MIGRATION_DATABASE_URL`, the script accepts it only when hostname (ignoring Neon's pooled suffix), port, database path and endpoint override options match the approved runtime URL. A different endpoint/database is rejected before connecting. Supplying this new credential is not done by this script. Scope rejection occurs before any connection. Existing Vercel sensitive secrets are not read back or printed.
 
 Preflight checks schema USAGE/CREATE, migration-ledger SELECT/INSERT, required baseline relations and runtime-role existence. A runtime role lacking privileges causes `BLOCKED` and a nonzero exit **before DDL**. Do not grant CREATE/owner access to the runtime just to bypass this gate. No ownership/role escalation is implemented.
 
@@ -31,3 +31,17 @@ PGlite does not verify Neon network, target identity or Production policies. Mig
 ## If preflight blocks
 
 Stop; do not retry against another env URL. The approved UAT database needs an authorized migration-role connection or an owner-operated SQL Editor transaction on the same isolated branch. Never paste its credentials in chat. Adding a separate sensitive migration connection requires exact scope and explicit connection approval; it must not replace `V9_DATABASE_URL`. Before applying with a privileged connection, review grants/default privileges, RLS and trigger privileges for runtime operations. No real email delivery is triggered by creating the schema alone.
+
+## Observed one-off Vercel attempt
+
+Deployment `dpl_2AyGVGEWN498rd7cgsSMfGr7wH4p` at `9745b21` executed the approved command. Remote preflight returned:
+
+- schema USAGE: true;
+- schema CREATE: false;
+- ledger SELECT/INSERT: false/false;
+- runtime role exists: true;
+- missing baseline dependencies: none.
+
+The gate correctly returned BLOCKED, exited nonzero and attempted **no DDL**. No migration in 0044–0049 was applied. This is a migration-privilege blocker, not a missing baseline or connection failure. No grants were escalated. The normal Preview build command is unchanged; migration override was deployment-specific, not a persistent project setting.
+
+Next external prerequisite: an authorized operator must supply `V9_MIGRATION_DATABASE_URL` for the **same isolated UAT endpoint/database** as a **Sensitive** environment variable limited to Preview branch `arena/63969216-srikandi-buana`. Do not change `V9_DATABASE_URL`, put the migration credential in Production, or send it through chat. No additional attempt should be made until the separate migration connection has been supplied/approved. Runtime grants/RLS acceptance remains a separate step after schema installation.

@@ -17,6 +17,15 @@ export function assertScope(env,args){
  const connection=env.V9_DATABASE_URL?.trim()||'';
  let url;try{url=new URL(connection);}catch{throw Error('CONFIG_INVALID');}
  if(!['postgres:','postgresql:'].includes(url.protocol)||!url.hostname||!url.username||!url.pathname.replace('/',''))throw Error('CONFIG_INVALID');
+ const migration=env.V9_MIGRATION_DATABASE_URL?.trim();
+ if(migration){
+  let candidate;try{candidate=new URL(migration);}catch{throw Error('MIGRATION_CONFIG_INVALID');}
+  const host=value=>value.hostname.toLowerCase().replace(/-pooler(?=\.)/,'');
+  // Different role and pooled/unpooled host spelling are allowed, not another
+  // database/endpoint or endpoint override via connection options.
+  if(!['postgres:','postgresql:'].includes(candidate.protocol)||!candidate.username||host(candidate)!==host(url)||candidate.port!==url.port||candidate.pathname!==url.pathname||candidate.searchParams.get('options')!==url.searchParams.get('options'))throw Error('MIGRATION_TARGET_MISMATCH');
+  return migration;
+ }
  return connection;
 }
 export function migrationBlock(files){

@@ -9,6 +9,10 @@ for(const changes of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'main'},{
  await assert.rejects(runApprovedMigration({env:{...env,...changes},args,connect:()=>{connections++;}}));
 }
 assert.equal(connections,0);assert.throws(()=>assertScope(env,[]));assert.throws(()=>assertScope(env,[...args,'extra']));
+const migrationUrl='postgresql://migration:never-print@fixture.invalid/uat';
+assert.equal(assertScope({...env,V9_MIGRATION_DATABASE_URL:migrationUrl},args),migrationUrl);
+for(const url of ['postgresql://migration:never-print@other.invalid/uat','postgresql://migration:never-print@fixture.invalid/production','postgresql://migration:never-print@fixture.invalid/uat?options=endpoint%3Dother','not-a-url'])assert.throws(()=>assertScope({...env,V9_MIGRATION_DATABASE_URL:url},args));
+assert.equal(assertScope({...env,V9_DATABASE_URL:'postgresql://app:pw@ep-fixture-pooler.neon.tech/uat',V9_MIGRATION_DATABASE_URL:'postgresql://migrate:pw@ep-fixture.neon.tech/uat'},args),'postgresql://migrate:pw@ep-fixture.neon.tech/uat');
 const db=new PGlite();
 const files=approvedFiles.map(name=>({name,sql:readFileSync(new URL('../db/migrations/'+name,import.meta.url),'utf8')}));
 try{
