@@ -789,3 +789,34 @@ Exact tested code/test head before the documentation-only evidence entry: `a8fc6
 Every new V9 table, sequence, or routine now requires deliberate least-privilege grants in its migration. A new SECURITY DEFINER helper must have a pinned safe `search_path`, its owner reviewed, PUBLIC execution revoked, and EXECUTE granted only to the exact required runtime principal. New objects must add a policy or a written default-deny justification. Do not reintroduce blanket grants or `GRANT EXECUTE ON ALL FUNCTIONS` without table-/function-level review.
 
 **Scope decision:** this remediation closes the observed direct infrastructure-table grant and automatic default-grant gaps in QA. It does not close the entire Issue #90 acceptance gate: the 63-table query/action/side-effect inventory, the complete operation-level negative tests, authenticated Preview UAT across legitimate personas, independent security review, and deployment/recovery documentation remain open. It does not authorize Production promotion.
+
+
+## 12.21 Expanded full-table anonymous and external-viewer negative-read coverage — 29 November 2026
+
+### Exact code/test and delivery evidence
+
+- Exact application/test head: `ebb35ea03d85a5001caf662973afb225270f119b`.
+- GitHub Actions push run **#1253** (`46229941305`) — success.
+- GitHub Actions pull-request run **#1254** (`46229944891`) — success.
+- Both workflows completed Tenant RLS PostgreSQL 16 integration, TypeScript validation and Next.js production build successfully.
+- Exact-sha Vercel Preview: deployment `dpl_CzqHE9zg4wtSf7NZaSQ95UMfUALM`, state READY, URL https://admin-dashboard-h40ois5sb-teknik-informer.vercel.app.
+- PR #92 remains Draft/open/unmerged; this is QA evidence only.
+
+### Expanded tests
+
+The PostgreSQL integration suite now walks all 61 tenant/domain relations in a single controlled, rollback-safe fixture pass for two distinct contexts:
+
+1. **No authenticated request context:** session/login/share/public-interest GUCs are cleared and each table is tested under `v9_app`. The only data projections permitted in this fixture are precisely defined by the RLS contract: the configured active public banner asset, and the three explicitly public public-site settings (`public_site`, `login_page_content`, `public_policies`) on the designated public organization. The test asserts there are no other file assets or settings and no visible rows on other domain relations.
+2. **External portal-only persona (`ngo_viewer`):** the same CI principal is isolated from the member role by temporarily deactivating its independent membership during this test; the membership is restored before subsequent role tests. The external account can see only its assigned organization profile, its own person/account/session records and no other user's private records. During the later public-projection fixture it can see exactly the explicit public settings and the configured banner, but not business products, Secretariat records, Finance journals, or member records. It does not receive member-community access merely by holding the NGO role.
+
+The CI fixture separately retains member-community policy assertions so that the legitimate published-topic visibility for an active member is not misclassified as an NGO permission. This distinction is intentional: role and relationship grants must be tested independently.
+
+### Live QA read-only corroboration
+
+On Neon QA project `holy-night-99324539`, branch `br-snowy-forest-b46i5pqx`, database `neondb`, a transaction using `v9_app` cleared the request/session/share/public-interest context and counted rows on all 61 tenant/domain tables. Result: **0 visible rows in each of 61/61 tables**. This corroborates the no-context path on the live QA PostgreSQL 18.7 branch. No business data was created, updated, or deleted by this read-only pass.
+
+The direct table counts and test exceptions are deliberately not interpreted as production access policy changes. The policy implementation itself was not broadened in this work; only the tests were made precise enough to distinguish permitted self/public projections from cross-tenant visibility.
+
+### Scope decision
+
+This closes the expanded anonymous and external-viewer read-denial test gate in disposable PostgreSQL 16 CI and provides a matching live QA no-context read check. It does **not** prove every role/action combination, all write/delete/download/share/export side effects, or full browser workflows. The remaining Issue #90 acceptance gates remain: comprehensive query/action/side-effect inventory, legitimate authenticated browser UAT on this exact Preview, independent security review, and production change/recovery approval. No Production schema, data, RLS, role, grant, environment secret, domain alias or deployment was changed.
