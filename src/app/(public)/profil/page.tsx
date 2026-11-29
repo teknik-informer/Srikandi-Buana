@@ -137,7 +137,7 @@ export default async function ProfilPage() {
                   <Card key={field.field_key} className="p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-[13px] font-semibold text-ink">{field.name}</h3>
-                      <Badge tone="success">Terdaftar aktif</Badge>
+                      <Badge tone="success">Aktif di aplikasi</Badge>
                     </div>
                     <p className="mt-1 text-[10.5px] text-muted">{field.unit_name ?? field.short_name}</p>
                     {field.mandate ? <p className="mt-3 text-[12px] leading-relaxed text-ink2">{field.mandate}</p> : null}
