@@ -86,6 +86,9 @@ jobs:
       - name: Preview diagnostic safety checks
         run: node scripts/test-preview-auth-check.mjs
 
+      - name: Approved Preview migration atomicity and safety
+        run: node scripts/test-approved-preview-migration.mjs
+
       - name: TypeScript validation
         run: npm run typecheck
 
