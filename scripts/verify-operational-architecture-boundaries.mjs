@@ -14,6 +14,7 @@ const fieldNavigation = read("src/config/field-nav.ts");
 const launcher = read("src/app/app/(launcher)/page.tsx");
 const pengurus = read("src/app/app/(area)/pengurus/page.tsx");
 const sekretariat = read("src/app/app/(area)/sekretariat/page.tsx");
+const sekretariatDashboardService = read("src/features/secretariat/server/dashboard.ts");
 const financeDashboard = read("src/components/finance-dashboard-section.tsx");
 const financeDashboardService = read("src/features/finance/server/dashboard.ts");
 const financeJournal = read("src/components/finance-journal-section.tsx");
@@ -96,10 +97,15 @@ check(
 );
 check(
   sekretariat.includes('requireIdentity("secretariat:read")') &&
-    sekretariat.includes("getV9Sql()") &&
+    sekretariat.includes("loadSecretariatDashboard(identity)") &&
+    !sekretariat.includes("@/lib/db") &&
+    !sekretariat.includes("FROM v9.secretariat_") &&
     !sekretariat.includes("useStore(") &&
-    !sekretariat.includes("dashboard-client"),
-  "Secretariat dashboard is server-backed and does not depend on the legacy demo dashboard.",
+    !sekretariat.includes("dashboard-client") &&
+    sekretariatDashboardService.includes("getV9Sql()") &&
+    sekretariatDashboardService.includes('can(identity, "secretariat:read")') &&
+    sekretariatDashboardService.includes("identity.organizationId"),
+  "Secretariat dashboard delegates organization-scoped reads to a permission-checked server domain service.",
 );
 
 // Finance screens must resolve identity and query the V9 financial source.
