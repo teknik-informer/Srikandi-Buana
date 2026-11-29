@@ -33,7 +33,7 @@ const bundle = await build({
    const parsed=parseHistoryFilter(params),filter=parsed.filter;
    const events=Array.from({length:25},(_,i)=>({id:'30000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),action:'design_theme.settings.updated',actor_ref:i?'00000001':null,occurred_at:'2026-11-29T10:00:00.123456Z',display_time:'29 Nov 2026, 17:00:00'}));
    const result={filter,events:params.empty||params.unavailable||parsed.error?[]:events,error:parsed.error,unavailable:!!params.unavailable,nextCursor:params.empty||params.unavailable||parsed.error?null:'2026-11-29T10:00:00.123456Z|30000000-0000-4000-8000-000000000025'};
-   createRoot(document.getElementById('root')).render(<main className="mx-auto max-w-6xl p-4"><ConfigHistory result={result}/></main>);`,resolveDir:root,loader:'tsx'},
+   const appRoot=createRoot(document.getElementById('root'));window.__unmountHistory=()=>appRoot.unmount();appRoot.render(<main className="mx-auto max-w-6xl p-4"><ConfigHistory result={result}/></main>);`,resolveDir:root,loader:'tsx'},
   bundle:true,write:false,jsx:'automatic',platform:'browser',alias:{'@':root+'/src'},define:{'process.env.NODE_ENV':'"production"'},
   plugins:[{name:'history-boundaries',setup(plugin){
    plugin.onResolve({filter:/^next\/link$/},args=>({path:args.path,namespace:'mock'}));
@@ -49,10 +49,24 @@ try {
   browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
   const page=await browser.newPage(); const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+   window.__csvCreated=0;window.__csvRevoked=0;
+   const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);
+   URL.createObjectURL=blob=>{window.__csvCreated++;return create(blob);};
+   URL.revokeObjectURL=url=>{window.__csvRevoked++;return revoke(url);};
+  });
+  let exportMode='ok',exportRequests=0,releaseDelayed;
   await page.route('**/studio/rilis/ekspor?**',async route=>{
+   exportRequests++;
    const url=new URL(route.request().url());
    assert.equal(url.searchParams.get('kind'),'theme');assert.equal(url.searchParams.get('from'),'2026-11-01');assert.equal(url.searchParams.get('to'),'2026-11-29');assert.equal(url.searchParams.has('cursor'),false);
-   await route.fulfill({status:200,headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="riwayat-uji.csv"'},body:'"Referensi audit"\r\n"uji"\r\n'});
+   if(exportMode==='delayed'){await new Promise(resolve=>{releaseDelayed=resolve;});try{await route.fulfill({status:503,body:'late failure'});}catch{/* Browser canceled this intercepted request. */}return;}
+   if(exportMode==='network'){await route.abort('failed');return;}
+   if(exportMode==='redirect'){await route.fulfill({status:302,headers:{Location:'/login-expired'}});return;}
+   if(exportMode==='empty'||exportMode==='oversized'){await route.fulfill({status:200,contentType:'text/csv',body:exportMode==='empty'?'':'x'.repeat(2*1024*1024+1)});return;}
+   if(exportMode==='html'){await route.fulfill({status:200,contentType:'text/html',body:'<p>fixture-private-provider-error</p>'});return;}
+   if(/^\d+$/.test(exportMode)){await route.fulfill({status:Number(exportMode),contentType:'application/json',body:'{"error":"fixture-private-provider-error"}'});return;}
+   await route.fulfill({status:200,headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="untrusted-filename.csv"','X-Export-Row-Count':'1'},body:'"Referensi audit"\r\n"uji"\r\n'});
   });
   for(const width of [320,390,768,1200]){
    await page.setViewportSize({width,height:900});
@@ -75,10 +89,40 @@ try {
    await page.getByLabel('Ekspor dari tanggal',{exact:true}).fill('2026-11-01');
    await page.getByLabel('Ekspor sampai tanggal',{exact:true}).fill('2026-11-29');
    const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Unduh CSV'}).click()]);
-   assert.equal(download.suggestedFilename(),'riwayat-uji.csv');
+   assert.equal(download.suggestedFilename(),'riwayat-konfigurasi-2026-11-01-2026-11-29.csv');
+   await page.getByRole('status').waitFor();
+   assert.match(await page.getByRole('status').innerText(),/Periksa unduhan browser/);
    await page.getByRole('link',{name:'Reset filter'}).click();await page.waitForURL(url=>!url.search);
    console.log(width+'px: 25 audit records, responsive filters, next/first/reset navigation PASS');
   }
+  await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis`);
+  await page.getByLabel('Jenis untuk ekspor',{exact:true}).selectOption('theme');
+  await page.getByLabel('Ekspor dari tanggal',{exact:true}).fill('2026-11-01');
+  await page.getByLabel('Ekspor sampai tanggal',{exact:true}).fill('2026-11-29');
+  const startingUrl=page.url();
+  for(const [mode,message] of [['422',/500 catatan/],['503',/belum tersedia/],['403',/tidak diizinkan/],['network',/jaringan/],['html',/bukan CSV/],['redirect',/Sesi atau kewenangan/],['empty',/tidak berisi header/],['oversized',/melampaui batas aman/]]){
+   exportMode=mode;await page.getByRole('button',{name:'Unduh CSV',exact:true}).click();await page.getByRole('alert').waitFor();
+   assert.match(await page.getByRole('alert').innerText(),message);
+   assert.ok(!(await page.locator('body').innerText()).includes('fixture-private-provider-error'));
+   assert.equal(page.url(),startingUrl,'Errors must stay in Studio');
+   assert.equal(await page.getByLabel('Ekspor dari tanggal',{exact:true}).inputValue(),'2026-11-01');
+  }
+  const beforeInvalid=exportRequests;
+  await page.getByLabel('Ekspor sampai tanggal',{exact:true}).fill('2026-12-29');
+  await page.getByRole('button',{name:'Unduh CSV',exact:true}).click();await page.getByRole('alert').waitFor();
+  assert.match(await page.getByRole('alert').innerText(),/31 hari/);assert.equal(exportRequests,beforeInvalid);
+  await page.getByLabel('Ekspor sampai tanggal',{exact:true}).fill('2026-11-29');
+  exportMode='delayed';await page.getByRole('button',{name:'Unduh CSV',exact:true}).click();
+  await page.getByRole('button',{name:'Batalkan unduhan',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Menyiapkan CSV…',exact:true}).isDisabled(),true);
+  await page.getByRole('button',{name:'Batalkan unduhan',exact:true}).click();
+  assert.match(await page.getByRole('status').innerText(),/dibatalkan di browser/);
+  exportMode='ok';const [retry]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Unduh CSV',exact:true}).click()]);
+  assert.equal(retry.suggestedFilename(),'riwayat-konfigurasi-2026-11-01-2026-11-29.csv');
+  releaseDelayed?.();await page.getByRole('status').waitFor();assert.match(await page.getByRole('status').innerText(),/File CSV disiapkan/);
+  await page.evaluate(()=>window.__unmountHistory());
+  await page.waitForFunction(()=>window.__csvCreated>0&&window.__csvCreated===window.__csvRevoked);
+  console.log('CSV inline UX: overflow/service/role/network/HTML/redirect/empty/size errors, filter preservation, range validation, cancellation, retry and URL cleanup PASS');
   await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis?unavailable=1`);await page.getByRole('alert').waitFor();
   assert.match(await page.getByRole('alert').innerText(),/bukan riwayat kosong/);
   assert.equal(await page.getByRole('button',{name:'Unduh CSV'}).isDisabled(),true);

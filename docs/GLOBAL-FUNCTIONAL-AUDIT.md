@@ -126,3 +126,9 @@ Seluruh 25 script test package, typecheck, build dan tes migrasi terpisah lulus 
 Riwayat konfigurasi kini menyediakan CSV read-only, admin-only, organization-scoped, maksimum 31 hari/500 catatan. Endpoint memeriksa role sendiri, memakai allowlist/query metadata yang sama, menolak hasil berlebih tanpa CSV parsial, serta mengirim attachment UTF-8 BOM/no-store/nosniff. Tidak membaca snapshot/rahasia dan menetralkan formula spreadsheet. Tidak mengklaim audit unduhan/pemulihan atau release approval.
 
 Pengujian handler/query PGlite dan browser mencakup batas 500/501, validasi/range/cursor/duplikat parameter, header dan BOM, isolasi akses, empty/error/503, form required dan unduhan boundary mock pada 320/390/768/1200px. Semua 25 suite test package, typecheck/build dan tes migrasi terpisah lulus lokal. Tidak ada remote SQL, email, credential atau Production yang diubah. UAT sesi deployment dan spreadsheet desktop belum dilakukan.
+
+## Penyempurnaan UX unduhan CSV
+
+Ekspor riwayat kini memiliki proses unduhan di halaman, status pending, pembatalan di browser dan retry tanpa menghapus filter. Error server/network/session/non-CSV ditampilkan sebagai pesan lokal yang tidak memuat body error mentah; tidak berpindah ke JSON jika JS aktif. Hasil lama yang dibatalkan tidak menimpa retry; URL Blob dibersihkan. Native GET tetap menjadi fallback tanpa JS. Sukses bukan klaim file pasti tersimpan di disk.
+
+Suite browser yang diperluas lulus untuk 422/503/403, jaringan/redirect/HTML/kosong/oversize, validasi tanggal lokal, cancel/retry, filename aman dan Object URL cleanup. Seluruh 25 suite package, typecheck, build, tes migrasi terpisah serta diff check lulus lokal setelah perubahan. Tidak mengubah endpoint/grants/RLS/Production dan bukan pengganti authenticated UAT.
