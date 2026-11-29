@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
 import { getIdentity, can } from "@/lib/session";
 import { getV9Sql, rowsFromResult } from "@/lib/db";
 import {
@@ -8,6 +7,10 @@ import {
 } from "@/lib/cloudinary-files";
 
 export const runtime = "nodejs";
+
+function validUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
 
 function fail(message: string, status: number) {
   return NextResponse.json({ error: message }, {
@@ -73,10 +76,47 @@ export async function POST(request: Request) {
     }
 
     const category = String(form.get("category") ?? "general").trim().slice(0, 60) || "general";
+    const uploadId = String(form.get("upload_id") ?? "").trim();
+    if (!validUuid(uploadId)) return fail("ID permintaan unggah tidak valid. Pilih berkas kembali.", 400);
     const bytes = await verifyFileSignature(submitted);
     if (bytes.byteLength > MAX_FILE_BYTES) return fail("Ukuran berkas melebihi 3 MiB.", 400);
+    const contentSha256 = sha256Hex(bytes);
+    const scopeRef = scope === "field" ? identity.field ?? null : null;
+    const uploadFingerprint = sha256Hex(JSON.stringify({
+      organizationId: identity.organizationId,
+      uploadedBy: identity.userId,
+      category,
+      scopeKind: scope,
+      scopeRef,
+      fileName,
+      mimeType: submitted.type,
+      sizeBytes: bytes.byteLength,
+      contentSha256,
+    }));
 
-    const id = randomUUID();
+    const sql = getV9Sql();
+    const existingResult = await sql`
+      SELECT id::text AS id, uploaded_by::text AS uploaded_by, category, scope_kind,
+        scope_ref, file_name, mime_type, size_bytes::int AS size_bytes, sha256, status
+      FROM v9.file_assets
+      WHERE id = ${uploadId}::uuid AND organization_id = ${identity.organizationId}
+      LIMIT 1
+    `;
+    const existing = rowsFromResult<{ id: string; uploaded_by: string | null; category: string; scope_kind: string; scope_ref: string | null; file_name: string; mime_type: string; size_bytes: number; sha256: string; status: string }>(existingResult)[0];
+    if (existing) {
+      const sameRequest = existing.uploaded_by === identity.userId &&
+        existing.category === category && existing.scope_kind === scope &&
+        existing.scope_ref === scopeRef && existing.file_name === fileName &&
+        existing.mime_type === submitted.type && existing.size_bytes === bytes.byteLength &&
+        existing.sha256 === contentSha256 && existing.status === "active";
+      if (!sameRequest) return fail("ID permintaan unggah ini sudah digunakan untuk berkas atau lingkup berbeda. Pilih berkas kembali.", 409);
+      return NextResponse.json({
+        id: existing.id, file_name: existing.file_name, mime_type: existing.mime_type,
+        size_bytes: existing.size_bytes, message: "Berkas ini sudah tercatat sebelumnya.",
+      }, { status: 200, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+    }
+
+    const id = uploadId;
     phase = "cloudinary_upload";
     const cloudinary = await uploadCloudinaryAsset({
       bytes,
@@ -84,6 +124,7 @@ export async function POST(request: Request) {
       mimeType: submitted.type,
       organizationId: identity.organizationId,
       assetId: id,
+      uploadFingerprint,
     });
     cloudinaryUploaded = true;
     phase = "database_persist";
@@ -98,8 +139,8 @@ export async function POST(request: Request) {
         )
         VALUES (
           ${id}, ${identity.organizationId}, ${identity.userId}, ${category},
-          ${scope}, ${scope === "field" ? identity.field ?? null : null},
-          ${fileName}, ${submitted.type}, ${bytes.byteLength}, ${sha256Hex(bytes)},
+          ${scope}, ${scopeRef},
+          ${fileName}, ${submitted.type}, ${bytes.byteLength}, ${contentSha256},
           ${cloudinary.asset_id}, ${cloudinary.public_id}, ${cloudinary.resource_type},
           'authenticated', ${cloudinary.version}, ${cloudinary.format ?? null}
         )
@@ -142,7 +183,7 @@ export async function POST(request: Request) {
     });
     if (cloudinaryUploaded && phase === "database_persist") {
       return fail(
-        "Berkas sudah diterima penyimpanan Cloudinary, tetapi metadata aplikasi belum tersimpan. Jangan unggah ulang berkas yang sama; administrator perlu memulihkan pencatatannya.",
+        "Berkas sudah diterima Cloudinary, tetapi pencatatan aplikasi belum selesai. Tekan Coba Lagi pada kolom unggah yang sama; sistem akan mengenali berkas yang sudah diterima dan mencoba menyimpan metadatanya tanpa membuat berkas kedua.",
         502,
       );
     }
