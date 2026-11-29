@@ -26,6 +26,7 @@
     "test:studio-controls": "node scripts/test-studio-controls.mjs",
     "test:studio-history": "node scripts/test-studio-history.mjs",
     "test:studio-history-responsive": "node scripts/test-studio-history-responsive.mjs",
+    "test:design-theme-save": "node scripts/test-design-theme-save.mjs",
     "test:launcher-layout": "node scripts/test-launcher-layout.mjs",
     "test:launcher-layout-responsive": "node scripts/test-launcher-layout-responsive.mjs",
     "test:workspace-density": "node scripts/test-workspace-density.mjs",

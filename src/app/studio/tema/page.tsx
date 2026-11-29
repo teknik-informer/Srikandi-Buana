@@ -4,7 +4,7 @@ import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { getWorkspaceDensity } from "@/lib/workspace-density";
 import { WorkspaceDensityEditor } from "@/components/studio/workspace-density-editor";
 import { DesignThemeEditor } from "@/components/studio/design-theme-editor";
-import { getDesignThemeHistory, getDesignThemeSettings } from "@/lib/design-theme";
+import { getDesignThemeHistory, getDesignThemeEditorSettings } from "@/lib/design-theme";
 import { requireRoles } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Design & Theme Manager" };
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Design & Theme Manager" };
 export default async function TemaStudio() {
   const identity = await requireRoles(["platform_admin", "organization_admin"]);
   const [theme, history, density] = await Promise.all([
-    getDesignThemeSettings(identity.organizationId),
+    getDesignThemeEditorSettings(identity.organizationId),
     getDesignThemeHistory(identity.organizationId),
     getWorkspaceDensity(identity.organizationId),
   ]);
@@ -32,7 +32,7 @@ export default async function TemaStudio() {
           action={<Palette size={16} className="text-muted2" />}
         />
         <div className="p-3 sm:p-4">
-          <DesignThemeEditor initialTheme={theme} history={history} />
+          <DesignThemeEditor initialTheme={theme.theme} initialVersion={theme.version} history={history} />
         </div>
       </Card>
       <WorkspaceDensityEditor key={density.settings.revision} initialSettings={density.settings} available={density.available} />

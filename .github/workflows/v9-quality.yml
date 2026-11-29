@@ -95,6 +95,9 @@ jobs:
       - name: Studio configuration history and pagination isolation
         run: npm run test:studio-history
 
+      - name: Theme optimistic concurrency and audit rollback
+        run: npm run test:design-theme-save
+
       - name: Launcher widget layout settings and permissions
         run: npm run test:launcher-layout
 
