@@ -10,11 +10,8 @@ const [layout, robots, sitemap] = await Promise.all([
   readFile(new URL("../src/app/sitemap.ts", import.meta.url), "utf8"),
 ]);
 
-assert.match(
-  layout,
-  new RegExp(
-    String.raw`metadataBase\\s*:\\s*new URL\\(["']${origin.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}["']\\)`,
-  ),
+assert.ok(
+  layout.includes(`metadataBase: new URL("${origin}")`),
   "Root metadataBase must use the verified Production domain.",
 );
 assert.ok(!layout.includes(staleOrigin), "Root metadata must not retain the retired domain.");
