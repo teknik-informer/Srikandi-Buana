@@ -290,8 +290,9 @@ Menampilkan data sendiri:
 Status cabang rehabilitasi: satu pola awal sudah diterapkan pada Dashboard Keuangan. Refaktor ini menjaga kontrak permission `finance:read`, query scope `organization_id`, hasil dashboard, dan tampilan yang ada. Ini belum berarti semua halaman Keuangan atau domain lain sudah dipindahkan ke service layer.
 - [ ] Buat kontrak domain dan folder ownership.
 - [ ] Pusatkan matriks permission tanpa memindahkan otoritas final dari server.
-- [x] Contoh awal: ekstrak read model Dashboard Keuangan ke `src/features/finance/server/dashboard.ts`; komponen tampilan tidak lagi memuat SQL dashboard.
-- [ ] Lanjutkan ekstraksi read model halaman besar, satu modul per PR.
+- [x] Ekstrak read model Dashboard Keuangan ke `src/features/finance/server/dashboard.ts`; komponen tampilan tidak lagi memuat SQL dashboard.
+- [x] Ekstrak read model Dashboard Sekretariat ke `src/features/secretariat/server/dashboard.ts`; komponen tampilan tidak lagi memuat SQL sekretariat.
+- [ ] Lanjutkan ekstraksi read model Pengurus dan halaman besar lain, satu modul per PR.
 - [ ] Satukan status transition dan validasi lintas antarmuka tugas.
 - [ ] Audit referensi store/helper demo dan pisahkan file yang benar-benar tidak digunakan.
 
