@@ -1,0 +1,33 @@
+import type { MetadataRoute } from "next";
+
+const SITE_ORIGIN = "https://srikandibuana.vercel.app";
+
+/**
+ * Robots directives are indexing hints, never an access-control mechanism.
+ * Private routes must remain protected by authentication and server-side
+ * authorization even when they are disallowed here.
+ */
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: {
+      userAgent: "*",
+      allow: "/",
+      disallow: [
+        "/api/",
+        "/app/",
+        "/studio/",
+        "/portal/",
+        "/portal-eksternal/",
+        "/dashboard/",
+        "/media/",
+        "/masuk",
+        "/keluar",
+        "/aktivasi",
+        "/aktivasi-admin",
+        "/qa-pulihkan",
+      ],
+    },
+    sitemap: `${SITE_ORIGIN}/sitemap.xml`,
+    host: SITE_ORIGIN,
+  };
+}

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   },
   description:
     "Kelompok Wanita Tani Srikandi Buana, Desa Ngadimulyo, Kedu, Temanggung. Profil, program, pelatihan, produk anggota, dan layanan organisasi.",
-  metadataBase: new URL("https://srikandi-buana.vercel.app"),
+  metadataBase: new URL("https://srikandibuana.vercel.app"),
   /**
    * Icon set carried over from the previous production site, unchanged — same
    * files, same sizes, same theme colour, so installed apps and browser tabs
