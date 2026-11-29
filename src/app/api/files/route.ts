@@ -128,7 +128,6 @@ export async function POST(request: Request) {
     });
     cloudinaryUploaded = true;
     phase = "database_persist";
-    const sql = getV9Sql();
     const inserted = await sql`
       WITH asset AS (
         INSERT INTO v9.file_assets (
