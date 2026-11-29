@@ -162,11 +162,11 @@ BEGIN
      OR has_table_privilege('v9_app', 'v9.bootstrap_state', 'UPDATE')
      OR has_table_privilege('v9_app', 'v9.bootstrap_state', 'DELETE')
      OR has_table_privilege('v9_app', 'v9.bootstrap_state', 'TRUNCATE')
-     OR has_table_privilege('v9.schema_migrations', 'SELECT')
-     OR has_table_privilege('v9.schema_migrations', 'INSERT')
-     OR has_table_privilege('v9.schema_migrations', 'UPDATE')
-     OR has_table_privilege('v9.schema_migrations', 'DELETE')
-     OR has_table_privilege('v9.schema_migrations', 'TRUNCATE') THEN
+     OR has_table_privilege('v9_app', 'v9.schema_migrations', 'SELECT')
+     OR has_table_privilege('v9_app', 'v9.schema_migrations', 'INSERT')
+     OR has_table_privilege('v9_app', 'v9.schema_migrations', 'UPDATE')
+     OR has_table_privilege('v9_app', 'v9.schema_migrations', 'DELETE')
+     OR has_table_privilege('v9_app', 'v9.schema_migrations', 'TRUNCATE') THEN
     RAISE EXCEPTION 'v9_app must have no direct privileges on default-deny system tables.';
   END IF;
 
