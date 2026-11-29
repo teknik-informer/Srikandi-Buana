@@ -23,5 +23,6 @@ assert.ok(!sitemap.includes(staleOrigin), "Sitemap must not reference the retire
 assert.ok(!sitemap.includes('"/app/'), "Sitemap must not publish authenticated workspace URLs.");
 assert.ok(!sitemap.includes('"/studio/'), "Sitemap must not publish Studio URLs.");
 assert.ok(!sitemap.includes('"/api/'), "Sitemap must not publish API URLs.");
+assert.ok(!sitemap.includes('"/kebijakan'), "Sitemap must not advertise policy CMS routes that currently return 404.");
 
 console.log("Public SEO metadata contract passed.");
