@@ -10,11 +10,27 @@
 
 - Preserve `qa-admin@srikandibuana.test`; do not delete, demote, or overwrite it before the replacement administrator passes UAT.
 - The target Gmail address is a new registration identity, not a recovery address for the QA account.
-- SMTP environment keys reported for Preview: `GMAIL_USER` and `GMAIL_APP_PASSWORD`. Presence of keys is not proof of successful delivery.
-- The Preview app database role is not a migration role. Never bypass RLS or grant DDL privileges to the runtime role.
+- Preview environment has `GMAIL_USER`, `GMAIL_APP_PASSWORD`, and a branch-scoped HTTPS `MEMBER_ACTIVATION_ORIGIN`. This confirms configuration presence only, not SMTP acceptance or inbox delivery.
+- Neon Preview database currently contains `qa-admin@srikandibuana.test` as active, with `legacy_auth_eligible=true`, `email_verified_at` unset, and an active `organization_admin` assignment. This audit did not verify its password or perform a login.
+- `kwt.srikandibuana@gmail.com` is not present in the inspected Preview `v9.user_accounts` table.
+- The `v9.member_portal_invitations` table is absent from the inspected Preview database; its migration has not been applied there.
+- **Migration identity conflict:** Neon ledger records 0044 tenant RLS, 0045 tenant scope, 0046 finance reversal draft, 0047 business order stock lifecycle, 0048 inventory movement idempotency, and 0049 default privilege hardening. The branch's same-numbered migration files contain different migration identities/content. Do not apply/replay 0044–0049 or member onboarding migrations until the ledger/file mapping and checksums are reconciled by an authorized database operator.
+- Preview runtime role `v9_app` exists but is not a migration role. Never bypass RLS or grant DDL privileges to the runtime role. No `V9_MIGRATION_DATABASE_URL` scoped to this branch was found; no credentials were printed or modified.
 - The existing bootstrap script is for an empty database and must not be used to add a second administrator.
-- Existing migration history through `0049_v9_default_privilege_hardening.sql` was reported. Do not replay unrelated migrations or infer that they implement member onboarding.
 - No production database, production environment variables, production domain, or production deployment may be changed as part of this work.
+
+## Database reconciliation — blocking issue (30 November 2026)
+
+The inspected Neon branch is `v9.2-rehab-preview-20261129`. Its migration ledger contains these identities:
+
+- `0044_tenant_row_level_security.sql`
+- `0045_tenant_scope_field_application_identity.sql`
+- `0046_finance_reversal_draft_transaction.sql`
+- `0047_business_order_stock_lifecycle_transaction.sql`
+- `0048_business_inventory_movement_idempotency.sql`
+- `0049_v9_default_privilege_hardening.sql`
+
+The Git branch contains different files at those sequence numbers (including `0046_member_portal_invitations.sql` and `0047_member_invitation_email_delivery.sql`). This is a migration identity collision, not a harmless missing-table condition. The inspected DB has no `v9.member_portal_invitations` table and no corresponding 0046/0047 onboarding ledger rows. Do not run the repo's 0044–0049 batch, renumber or overwrite ledger entries, or apply member onboarding SQL until an authorized operator reconciles the full migration manifest/checksums and establishes a safe forward-only migration plan. Runtime role must remain least-privilege; use a separately authorized Preview-only migration credential.
 
 ## Required implementation
 
@@ -45,6 +61,10 @@
 - Existing QA account still works and retains its prior assignments.
 - No production resources were modified.
 - Build, lint, typecheck, migration checks, and security tests pass.
+
+## Current disposition
+
+**BLOCKED.** Gmail credentials and a trusted activation origin are present in Preview scope, but SMTP delivery has not been tested. Existing QA admin remains in the database and its active organization-admin assignment is intact; its password/login was not tested. The target Gmail admin account is absent. No privileged account was created, no account password or role was changed, no schema migration was applied, and Production was not modified.
 
 ## Completion rule
 
