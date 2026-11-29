@@ -111,6 +111,6 @@ assert.match(hardening, /ALTER DEFAULT PRIVILEGES IN SCHEMA v9\s+REVOKE ALL ON T
 assert.match(hardening, /ALTER DEFAULT PRIVILEGES IN SCHEMA v9\s+REVOKE ALL ON SEQUENCES FROM v9_app/i, "Future V9 sequences must require explicit runtime grants.");
 assert.match(hardening, /ALTER DEFAULT PRIVILEGES\s+REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC/i, "Future routines created by the migration role must not inherit PUBLIC EXECUTE.");
 assert.match(hardening, /REVOKE ALL ON TABLE v9\.bootstrap_state, v9\.schema_migrations FROM v9_app/i, "Default-deny infrastructure tables must have no direct runtime grants.");
-assert.match(runner, /0049_v9_default_privilege_hardening\.sql[\s\\S]*?0049_v9_default_privilege_hardening\.sql/, "The PostgreSQL 16 runner must apply the ACL hardening twice after the legacy blanket grant to prove idempotency.");
+assert.match(runner, /0049_v9_default_privilege_hardening\.sql[\s\S]*?0049_v9_default_privilege_hardening\.sql/, "The PostgreSQL 16 runner must apply the ACL hardening twice after the legacy blanket grant to prove idempotency.");
 
 console.log("PASS tenant RLS contract: 63-table inventory, transaction-bound context, login/public scopes, preview-only probe.");
