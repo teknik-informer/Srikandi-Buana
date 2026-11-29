@@ -89,6 +89,18 @@ Tindakan:
 
 **Jangan mengaktifkan RLS massal pada Production sebagai hotfix.**
 
+### P1 — Integritas konten publik dan pemisahan fakta organisasi
+
+Audit menu publik menemukan teks lama yang menyebut “sepuluh tahun tumbuh bersama” dan “sembilan program prioritas”. Catatan kelembagaan yang tersedia pada audit ini belum mendukung dua pernyataan tersebut sebagai fakta/keputusan resmi. Menu sudah dinormalkan menjadi riwayat pembentukan/perkembangan yang tercatat dan program/kegiatan tanpa angka klaim.
+
+Halaman Profil sendiri sudah menahan sejarah dan nama pengurus sampai catatan resmi serta persetujuan publikasi tersedia. Label bidang pada halaman tersebut juga dibedakan menjadi “Aktif di aplikasi”, bukan seolah-olah pengangkatan bidang/pengurus telah disahkan oleh organisasi. Fitur Program, Kabar, dan Galeri yang belum memiliki record publik disajikan sebagai keadaan kosong; sumber data contoh lama di `src/data/content.ts` tidak boleh dipakai sebagai konten publik aktual.
+
+Tindakan:
+- Pisahkan status teknis registry (`is_enabled`) dari status kelembagaan/keputusan organisasi.
+- Setiap riwayat, nama jabatan, masa bakti, angka anggota, program, mitra, produk, hasil panen, dan laporan publik harus memiliki sumber dan persetujuan publikasi.
+- Jangan menampilkan data seeded/legacy sebagai berita, agenda, produk, atau capaian aktual.
+- Gunakan label “tercatat pada registry aplikasi” untuk status teknis; gunakan “disahkan/ditetapkan” hanya jika ada dasar keputusan yang tercatat.
+
 ### P1 — Pemeliharaan kode
 
 Ada fondasi modular, tetapi batas domain belum diterapkan secara konsisten.
@@ -281,6 +293,7 @@ Menampilkan data sendiri:
 - [x] Identifikasi domain Vercel dan deployment Production.
 - [x] Identifikasi commit Production yang melayani domain.
 - [x] Inventaris awal aplikasi, registri, layout, actions, routes, dan layanan server.
+- [x] Perbaikan copy menu publik yang memuat klaim sejarah/program belum terverifikasi.
 - [x] Pemeriksaan read-only status RLS pada snapshot database.
 - [ ] Lengkapi matriks route → permission → query/action → tabel → side effect.
 - [ ] Catat backup/restore dan prosedur rollback yang benar-benar dapat dibuktikan.
