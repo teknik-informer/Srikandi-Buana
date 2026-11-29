@@ -14,6 +14,9 @@ const integration = read("tests/postgres16/business-order-lifecycle-integration.
 const start = action.indexOf("export async function recordBusinessInventoryMovement");
 assert.ok(start >= 0, "The active manual stock movement Server Action must exist.");
 const actionBody = action.slice(start);
+const actionTry = actionBody.indexOf("  try {");
+const sqlCreation = actionBody.indexOf("const sql = getV9Sql()");
+assert.ok(actionTry >= 0 && sqlCreation > actionTry, "Database configuration errors must stay inside the action failure boundary.");
 
 assert.ok(
   actionBody.includes('formData.get("idempotency_key")') &&
@@ -29,7 +32,8 @@ assert.ok(
   actionBody.includes("business_inventory_movements_org_idempotency_key_uq") &&
   actionBody.includes("AND idempotency_key = ${idempotencyKey}::uuid") &&
   actionBody.includes("AND recorded_by = ${identity.userId}") &&
-  actionBody.includes("const sameRequest ="),
+  actionBody.includes("const sameRequest =") &&
+  actionBody.includes("const recoverySql = getV9Sql()"),
   "Duplicate retries must be recovered only after verifying the original business payload.",
 );
 assert.ok(
