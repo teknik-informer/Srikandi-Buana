@@ -65,10 +65,7 @@ const getCachedPublicThemeVariables = unstable_cache(
       const result = await sql`
         SELECT setting_value
         FROM v9.system_settings AS setting
-        INNER JOIN v9.organizations AS organization
-          ON organization.id = setting.organization_id
-        WHERE organization.slug = 'srikandi-buana'
-          AND organization.status = 'active'
+        WHERE setting.organization_id = v9.get_public_organization_id()
           AND setting.setting_key = 'design_theme'
           AND setting.visibility = 'public'
         ORDER BY setting.updated_at DESC

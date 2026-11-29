@@ -8,33 +8,15 @@ import {
   Notice,
   StatCard,
 } from "@/components/ui";
-import { getV9Sql, rowsFromResult } from "@/lib/db";
 import { requireIdentity } from "@/lib/session";
 import { AppBanner } from "@/components/dash-kit";
 import { APP_IDENTITY } from "@/config/app-identity";
+import {
+  loadFinanceDashboard,
+  type FinanceDashboardRecentJournal,
+} from "@/features/finance/server/dashboard";
 
-interface FinanceOverview {
-  account_count: number;
-  active_account_count: number;
-  draft_journal_count: number;
-  submitted_journal_count: number;
-  approved_journal_count: number;
-  posted_journal_count: number;
-  posted_debit_total: string;
-  posted_credit_total: string;
-}
-
-interface RecentJournal {
-  id: string;
-  reference_no: string;
-  journal_date: string;
-  description: string;
-  status: "draft" | "submitted" | "approved" | "posted" | "rejected";
-  total_debit: string;
-  total_credit: string;
-}
-
-const statusLabel: Record<RecentJournal["status"], string> = {
+const statusLabel: Record<FinanceDashboardRecentJournal["status"], string> = {
   draft: "Draf",
   submitted: "Menunggu pemeriksaan",
   approved: "Siap posting",
@@ -42,7 +24,7 @@ const statusLabel: Record<RecentJournal["status"], string> = {
   rejected: "Perlu perbaikan",
 };
 
-const statusTone: Record<RecentJournal["status"], "neutral" | "warning" | "info" | "success" | "danger"> = {
+const statusTone: Record<FinanceDashboardRecentJournal["status"], "neutral" | "warning" | "info" | "success" | "danger"> = {
   draft: "neutral",
   submitted: "warning",
   approved: "info",
@@ -68,41 +50,7 @@ function dateLabel(value: string): string {
 
 export async function FinanceDashboardSection() {
   const identity = await requireIdentity("finance:read");
-  const sql = getV9Sql();
-
-  const [overviewResult, recentResult] = await Promise.all([
-    sql`
-      SELECT
-        (SELECT count(*)::int FROM v9.finance_accounts account
-          WHERE account.organization_id = ${identity.organizationId}) AS account_count,
-        (SELECT count(*)::int FROM v9.finance_accounts account
-          WHERE account.organization_id = ${identity.organizationId}
-            AND account.status = 'active') AS active_account_count,
-        count(*) FILTER (WHERE status = 'draft')::int AS draft_journal_count,
-        count(*) FILTER (WHERE status = 'submitted')::int AS submitted_journal_count,
-        count(*) FILTER (WHERE status = 'approved')::int AS approved_journal_count,
-        count(*) FILTER (WHERE status = 'posted')::int AS posted_journal_count,
-        COALESCE(sum(total_debit) FILTER (WHERE status = 'posted'),0)::text AS posted_debit_total,
-        COALESCE(sum(total_credit) FILTER (WHERE status = 'posted'),0)::text AS posted_credit_total
-      FROM v9.finance_journals
-      WHERE organization_id = ${identity.organizationId}
-    `,
-    sql`
-      SELECT id::text AS id, reference_no, journal_date::text AS journal_date,
-        description, status, total_debit::text AS total_debit, total_credit::text AS total_credit
-      FROM v9.finance_journals
-      WHERE organization_id = ${identity.organizationId}
-      ORDER BY journal_date DESC, created_at DESC
-      LIMIT 8
-    `,
-  ]);
-
-  const overview = rowsFromResult<FinanceOverview>(overviewResult)[0] ?? {
-    account_count: 0, active_account_count: 0, draft_journal_count: 0,
-    submitted_journal_count: 0, approved_journal_count: 0, posted_journal_count: 0,
-    posted_debit_total: "0", posted_credit_total: "0",
-  };
-  const recent = rowsFromResult<RecentJournal>(recentResult);
+  const { overview, recent } = await loadFinanceDashboard(identity);
 
   return (
     <div className="pb-10">

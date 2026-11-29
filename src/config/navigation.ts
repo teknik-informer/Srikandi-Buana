@@ -57,13 +57,13 @@ export const MEGA_MENU: MenuSection[] = [
           {
             label: "Sejarah & perjalanan",
             href: "/profil#sejarah",
-            desc: "Sepuluh tahun tumbuh bersama",
+            desc: "Riwayat pembentukan dan perkembangan yang tercatat secara resmi",
             icon: "compass",
           },
           {
             label: "Struktur & pengurus",
             href: "/profil#struktur",
-            desc: "Pengurus harian dan empat bidang kerja",
+            desc: "Peran pengurus dan bidang yang tercatat pada registry organisasi",
             icon: "structure",
           },
         ],
@@ -98,9 +98,9 @@ export const MEGA_MENU: MenuSection[] = [
   {
     heading: "Program",
     feature: {
-      eyebrow: "SEMBILAN PRIORITAS",
-      title: "Sembilan program prioritas.",
-      body: "Satu arah kerja: organisasi kuat, keterampilan tumbuh, usaha berdaya.",
+      eyebrow: "PROGRAM & KEGIATAN",
+      title: "Program dan kegiatan organisasi.",
+      body: "Informasi program akan ditayangkan setelah kegiatan, indikator, dan cakupan publikasinya disetujui.",
       href: "/program",
       linkLabel: "Lihat seluruh program",
     },
@@ -163,7 +163,7 @@ export const MEGA_MENU: MenuSection[] = [
           {
             label: "Produk anggota",
             href: "/produk",
-            desc: "Kopi, madu, gula aren, dan olahan kebun",
+            desc: "Katalog hasil anggota yang telah disetujui untuk publikasi",
             icon: "bag",
           },
           {

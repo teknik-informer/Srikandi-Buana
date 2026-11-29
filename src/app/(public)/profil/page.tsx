@@ -39,7 +39,7 @@ export default async function ProfilPage() {
         sql`
           SELECT legal_name, short_name, status, legal_status, address
           FROM v9.organizations
-          WHERE slug = 'srikandi-buana'
+          WHERE id = v9.get_public_organization_id()
             AND status = 'active'
           LIMIT 1
         `,
@@ -51,13 +51,10 @@ export default async function ProfilPage() {
             application.mandate,
             unit.name AS unit_name
           FROM v9.field_applications AS application
-          INNER JOIN v9.organizations AS organization
-            ON organization.id = application.organization_id
           LEFT JOIN v9.organization_units AS unit
             ON unit.id = application.unit_id
             AND unit.organization_id = application.organization_id
-          WHERE organization.slug = 'srikandi-buana'
-            AND organization.status = 'active'
+          WHERE application.organization_id = v9.get_public_organization_id()
             AND application.is_enabled = true
           ORDER BY application.display_order, application.name
         `,
@@ -137,7 +134,7 @@ export default async function ProfilPage() {
                   <Card key={field.field_key} className="p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-[13px] font-semibold text-ink">{field.name}</h3>
-                      <Badge tone="success">Terdaftar aktif</Badge>
+                      <Badge tone="success">Aktif di aplikasi</Badge>
                     </div>
                     <p className="mt-1 text-[10.5px] text-muted">{field.unit_name ?? field.short_name}</p>
                     {field.mandate ? <p className="mt-3 text-[12px] leading-relaxed text-ink2">{field.mandate}</p> : null}
