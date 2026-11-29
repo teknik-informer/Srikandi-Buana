@@ -8,6 +8,8 @@ const interest = read("../src/app/actions/forms.ts");
 const share = read("../src/app/api/files/share/[token]/route.ts");
 const probe = read("../src/app/api/studio/diagnostics/database/route.ts");
 const migration = read("../db/migrations/0044_tenant_row_level_security.sql");
+const hardening = read("../db/migrations/0049_v9_default_privilege_hardening.sql");
+const runner = read("../scripts/run-tenant-rls-postgres16.sh");
 
 assert.match(db, /target\.transaction\(\[contextQuery, query\]\)/, "Every tagged query must share a transaction with its request context.");
 assert.match(db, /process\.env\.V9_DATABASE_URL\?\.trim\(\)/, "The V9 runtime helper must read only the explicitly configured V9_DATABASE_URL.");
@@ -104,5 +106,11 @@ assert.match(migration, /DROP FUNCTION IF EXISTS v9\._community_person_visible\(
 assert.match(migration, /row_value\.source_field_key/, "Field-scoped secretariat document child access must retain the source field key.");
 assert.match(migration, /_tenant_row_visible\(organization_id, source_field_key, NULL, created_by/, "Field-scoped secretariat document reads and writes must remain visible to their field.");
 
+
+assert.match(hardening, /ALTER DEFAULT PRIVILEGES IN SCHEMA v9\\s+REVOKE ALL ON TABLES FROM v9_app/i, "Future V9 tables must not inherit automatic runtime CRUD grants.");
+assert.match(hardening, /ALTER DEFAULT PRIVILEGES IN SCHEMA v9\\s+REVOKE ALL ON SEQUENCES FROM v9_app/i, "Future V9 sequences must require explicit runtime grants.");
+assert.match(hardening, /ALTER DEFAULT PRIVILEGES\\s+REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC/i, "Future routines created by the migration role must not inherit PUBLIC EXECUTE.");
+assert.match(hardening, /REVOKE ALL ON TABLE v9\\.bootstrap_state, v9\\.schema_migrations FROM v9_app/i, "Default-deny infrastructure tables must have no direct runtime grants.");
+assert.match(runner, /0049_v9_default_privilege_hardening\\.sql[\\s\\S]*?0049_v9_default_privilege_hardening\\.sql/, "The PostgreSQL 16 runner must apply the ACL hardening twice after the legacy blanket grant to prove idempotency.");
 
 console.log("PASS tenant RLS contract: 63-table inventory, transaction-bound context, login/public scopes, preview-only probe.");
