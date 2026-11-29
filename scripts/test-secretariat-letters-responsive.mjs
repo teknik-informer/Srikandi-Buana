@@ -52,7 +52,11 @@ try {
     const dialog=page.getByRole('dialog',{name:'Koreksi register surat',exact:true});
     await dialog.getByLabel('Nomor surat resmi').fill('001/SB/XI/2026');
     await dialog.getByLabel('Alasan koreksi').fill('Melengkapi nomor sesuai surat asli');
-    assert.equal(await dialog.locator('form').evaluate(form=>form.checkValidity()),true);
+    // Regression: the shared modal must not steal focus after typing has begun.
+    await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,60)));
+    assert.equal(await dialog.getByLabel('Alasan koreksi').inputValue(),'Melengkapi nomor sesuai surat asli');
+    assert.equal(await dialog.getByLabel('Alasan koreksi').evaluate(input=>document.activeElement===input),true);
+    assert.deepEqual(await dialog.locator('form').evaluate(form=>Array.from(form.elements).filter(input=>input.willValidate && !input.validity.valid).map(input=>({name:input.name,value:input.value,message:input.validationMessage}))),[]);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Overflow at ${width}`);
     await page.getByRole('button',{name:'Tutup dialog'}).click();
     await page.getByLabel('Status surat',{exact:true}).selectOption('selesai');

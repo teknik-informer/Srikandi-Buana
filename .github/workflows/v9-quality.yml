@@ -7,12 +7,16 @@ on:
       - feat/v9-operational-core
       - feat/v9.2-production-integration
       - feat/v9.2-profile-content-studio
+      - 'arena/**'
+      - 'rehab/**'
   pull_request:
     branches:
       - v9-rebuild
       - feat/v9-operational-core
       - feat/v9.2-production-integration
       - feat/v9.2-profile-content-studio
+      - 'rehab/**'
+      - main
   workflow_dispatch:
 
 permissions:
@@ -76,6 +80,12 @@ jobs:
       - name: Document generator PostgreSQL and rendering integration
         run: npm run test:document-generator
 
+      - name: Authentication and session boundary regression
+        run: node scripts/test-auth-session.mjs
+
+      - name: Preview diagnostic safety checks
+        run: node scripts/test-preview-auth-check.mjs
+
       - name: TypeScript validation
         run: npm run typecheck
 
@@ -83,3 +93,16 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
+
+      - name: Install isolated browser test dependencies
+        run: npm install --prefix .cache/responsive-test --no-package-lock --ignore-scripts esbuild@0.28.2 playwright-core@1.65.1 @sparticuz/chromium@158.0.0
+
+      - name: Browser regressions and document layout verification
+        run: |
+          npm run test:secretariat-letters-responsive
+          npm run test:member-experience-responsive
+          npm run test:email-studio-responsive
+          npm run test:studio-responsive
+          npm run test:workspace-responsive
+          npm run test:document-endorsement-layout
+          npm run test:document-layout
