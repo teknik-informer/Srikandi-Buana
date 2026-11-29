@@ -120,3 +120,9 @@ Regresi lokal setelah penambahan ini: seluruh 23 script `test:*` pada package.js
 Studio Rilis & Riwayat kini membaca metadata audit enam jenis konfigurasi dengan filter tanggal WIB/jenis dan keyset pagination 25 catatan. Loader admin-only, organization-scoped dan allowlist action/entity; tidak membaca snapshot/rahasia. Tautan proyek Vercel dikoreksi. Ini bukan release approval, live deployment status atau rollback; indikator pengunci fitur tersebut tetap ada. Lihat `docs/STUDIO-CONFIGURATION-HISTORY.md`.
 
 Seluruh 25 script test package, typecheck, build dan tes migrasi terpisah lulus lokal setelah perubahan ini. Tidak ada remote SQL/migrasi/Production yang dijalankan. Persistensi density dan pembacaan audit dengan role runtime target tetap memerlukan UAT, bukan disimpulkan dari suite lokal.
+
+## Penyelesaian tambahan: ekspor metadata konfigurasi
+
+Riwayat konfigurasi kini menyediakan CSV read-only, admin-only, organization-scoped, maksimum 31 hari/500 catatan. Endpoint memeriksa role sendiri, memakai allowlist/query metadata yang sama, menolak hasil berlebih tanpa CSV parsial, serta mengirim attachment UTF-8 BOM/no-store/nosniff. Tidak membaca snapshot/rahasia dan menetralkan formula spreadsheet. Tidak mengklaim audit unduhan/pemulihan atau release approval.
+
+Pengujian handler/query PGlite dan browser mencakup batas 500/501, validasi/range/cursor/duplikat parameter, header dan BOM, isolasi akses, empty/error/503, form required dan unduhan boundary mock pada 320/390/768/1200px. Semua 25 suite test package, typecheck/build dan tes migrasi terpisah lulus lokal. Tidak ada remote SQL, email, credential atau Production yang diubah. UAT sesi deployment dan spreadsheet desktop belum dilakukan.

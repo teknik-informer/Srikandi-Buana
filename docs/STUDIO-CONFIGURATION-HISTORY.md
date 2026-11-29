@@ -30,3 +30,15 @@ Riwayat ini **bukan** bukti Preview READY, commit yang sedang dipromosikan, pers
 `npm run test:studio-history-responsive` menjalankan komponen sebenarnya pada Chromium (Next Link dimock), 320/390/768/1200px: 25 baris, tanpa overflow, filter GET, navigasi next/awal/reset, serta state kosong/error/unavailable. Keduanya masuk quality gate.
 
 Pengujian tersebut bukan authenticated UAT Neon/RLS. Hak baca audit pada runtime target belum diverifikasi untuk fitur ini; jika ditolak, halaman tetap menjelaskan gangguan. Tidak ada remote SQL, migrasi, email nyata atau perubahan Production dilakukan untuk implementasi ini.
+
+## Ekspor metadata CSV
+
+Form Ekspor metadata CSV memakai filter tersendiri dengan tanggal wajib; nilai awal mengikuti filter halaman atau tujuh hari terakhir dalam WIB. Paginasi halaman tidak diteruskan ke ekspor. Endpoint GET `/studio/rilis/ekspor` melakukan autentikasi admin sendiri (tidak mengandalkan layout Next), memakai organisasi dari sesi dan query allowlist yang sama.
+
+Batas: maksimum **31 hari inklusif** dan **500 catatan**. Query tunggal membaca maksimal 501 baris untuk mendeteksi kelebihan. Bila lebih dari 500, respons 422 meminta rentang/jenis dipersempit; tidak mengunduh hasil parsial seolah lengkap. Parameter/tanggal/cursor tidak valid menghasilkan 400 sebelum SQL, gangguan layanan 503, tanpa detail internal. Respons kesalahan berupa JSON dengan pesan Bahasa Indonesia; bukan file CSV kosong. Untuk error otorisasi, mekanisme sesi tetap mengarahkan pengguna ke jalur masuk/akses yang sesuai.
+
+CSV berisi UUID audit, label jenis konfigurasi yang dipetakan server, waktu WIB/UTC dan referensi akun pendek. Tidak menyertakan snapshot, email, token atau nilai konfigurasi. UTF-8 BOM, kutip RFC 4180 dan baris CRLF dipakai agar karakter Indonesia terbaca di spreadsheet. Sel yang berpotensi menjadi formula dinetralisasi dengan apostrof; quoting saja tidak cukup. Tidak menjamin kompatibilitas setiap aplikasi spreadsheet atau menjadi arsip TTE tersertifikasi. CSV kosong tetap memiliki header; jumlah baris disampaikan melalui `X-Export-Row-Count`.
+
+Respons memakai `Content-Disposition: attachment`, `Cache-Control: private, no-store, max-age=0` dan `X-Content-Type-Options: nosniff`. Perlindungan cache tidak menghapus file yang sudah diunduh: admin bertanggung jawab atas penyimpanan/distribusi data internal tersebut. Ekspor ini read-only dan tidak menambahkan audit event unduhan karena tidak ingin membuat klaim jejak unduh tanpa mutasi dan izin yang telah diuji.
+
+Tes yang diperluas mengeksekusi handler route dan query sebenarnya pada PGlite: scope organisasi/role, batas tepat 500 vs 501, rentang wajib/maksimum, cursor/parameter ganda, zero rows, status/header MIME/attachment/cache, BOM, non-disclosure dan kegagalan DB. Tes browser memverifikasi form required, unduhan attachment dengan endpoint boundary dimock, tanpa cursor, serta state disabled saat data unavailable pada empat ukuran layar. Belum diuji dengan sesi Neon nyata atau aplikasi Excel/LibreOffice desktop.

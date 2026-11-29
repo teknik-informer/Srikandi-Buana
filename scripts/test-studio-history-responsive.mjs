@@ -49,6 +49,11 @@ try {
   browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
   const page=await browser.newPage(); const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/studio/rilis/ekspor?**',async route=>{
+   const url=new URL(route.request().url());
+   assert.equal(url.searchParams.get('kind'),'theme');assert.equal(url.searchParams.get('from'),'2026-11-01');assert.equal(url.searchParams.get('to'),'2026-11-29');assert.equal(url.searchParams.has('cursor'),false);
+   await route.fulfill({status:200,headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="riwayat-uji.csv"'},body:'"Referensi audit"\r\n"uji"\r\n'});
+  });
   for(const width of [320,390,768,1200]){
    await page.setViewportSize({width,height:900});
    await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis`);
@@ -57,18 +62,26 @@ try {
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow at '+width);
    assert.ok(await page.getByText('Akun tidak tercatat / sudah dihapus',{exact:false}).count());
    await page.getByLabel('Jenis konfigurasi',{exact:true}).selectOption('theme');
-   await page.getByLabel('Dari tanggal').fill('2026-11-01');await page.getByLabel('Sampai tanggal').fill('2026-11-29');
+   await page.getByLabel('Dari tanggal',{exact:true}).fill('2026-11-01');await page.getByLabel('Sampai tanggal',{exact:true}).fill('2026-11-29');
    await page.getByRole('button',{name:'Terapkan filter'}).click();
    await page.waitForURL(url=>url.searchParams.get('kind')==='theme');
    const older=page.getByRole('link',{name:'Catatan lebih lama'});const href=await older.getAttribute('href');
    assert.ok(href.includes('kind=theme')&&href.includes('from=2026-11-01')&&href.includes('cursor='));
    await older.click();await page.getByRole('link',{name:'Kembali ke awal'}).waitFor();
    await page.getByRole('link',{name:'Kembali ke awal'}).click();await page.waitForURL(url=>!url.searchParams.has('cursor'));
+   await page.getByLabel('Jenis untuk ekspor',{exact:true}).selectOption('theme');
+   await page.getByLabel('Ekspor dari tanggal',{exact:true}).fill('');
+   assert.equal(await page.getByRole('button',{name:'Unduh CSV'}).evaluate(button=>button.form.checkValidity()),false);
+   await page.getByLabel('Ekspor dari tanggal',{exact:true}).fill('2026-11-01');
+   await page.getByLabel('Ekspor sampai tanggal',{exact:true}).fill('2026-11-29');
+   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Unduh CSV'}).click()]);
+   assert.equal(download.suggestedFilename(),'riwayat-uji.csv');
    await page.getByRole('link',{name:'Reset filter'}).click();await page.waitForURL(url=>!url.search);
    console.log(width+'px: 25 audit records, responsive filters, next/first/reset navigation PASS');
   }
   await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis?unavailable=1`);await page.getByRole('alert').waitFor();
   assert.match(await page.getByRole('alert').innerText(),/bukan riwayat kosong/);
+  assert.equal(await page.getByRole('button',{name:'Unduh CSV'}).isDisabled(),true);
   await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis?empty=1`);await page.getByText('Belum ada catatan konfigurasi',{exact:false}).waitFor();assert.equal(await page.getByRole('alert').count(),0);
   await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis?cursor=bad`);await page.getByRole('alert').waitFor();assert.equal(await page.getByRole('link',{name:'Catatan lebih lama'}).count(),0);
   assert.deepEqual(errors,[]);
