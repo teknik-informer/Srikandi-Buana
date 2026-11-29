@@ -95,6 +95,9 @@ jobs:
       - name: Studio configuration history and pagination isolation
         run: npm run test:studio-history
 
+      - name: Local VS Code setup safety
+        run: npm run test:local-setup
+
       - name: Theme optimistic concurrency and audit rollback
         run: npm run test:design-theme-save
 

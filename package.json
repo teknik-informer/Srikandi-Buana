@@ -7,6 +7,9 @@
     "node": ">=20.11 <27"
   },
   "scripts": {
+    "local:setup": "node scripts/setup-local.mjs",
+    "local:check": "node scripts/check-local.mjs",
+    "test:local-setup": "node scripts/test-local-setup.mjs",
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",

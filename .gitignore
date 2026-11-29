@@ -12,3 +12,9 @@ tsconfig.tsbuildinfo
 
 # Local browser harness binaries and caches
 .cache/
+
+# Local secrets and downloadable source bundles
+.env
+.env.*
+!env.sample
+local-release/
