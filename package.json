@@ -24,6 +24,8 @@
     "test:secretariat-letters-responsive": "node scripts/test-secretariat-letters-responsive.mjs",
     "test:studio-responsive": "node scripts/test-studio-responsive.mjs",
     "test:studio-controls": "node scripts/test-studio-controls.mjs",
+    "test:studio-history": "node scripts/test-studio-history.mjs",
+    "test:studio-history-responsive": "node scripts/test-studio-history-responsive.mjs",
     "test:workspace-density": "node scripts/test-workspace-density.mjs",
     "test:workspace-density-responsive": "node scripts/test-workspace-density-responsive.mjs",
     "test:operational-controls": "node scripts/test-operational-controls.mjs",

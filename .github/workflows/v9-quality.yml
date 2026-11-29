@@ -92,6 +92,9 @@ jobs:
       - name: Workspace density settings and tenant isolation
         run: npm run test:workspace-density
 
+      - name: Studio configuration history and pagination isolation
+        run: npm run test:studio-history
+
       - name: TypeScript validation
         run: npm run typecheck
 
@@ -111,5 +114,6 @@ jobs:
           npm run test:studio-responsive
           npm run test:workspace-responsive
           npm run test:workspace-density-responsive
+          npm run test:studio-history-responsive
           npm run test:document-endorsement-layout
           npm run test:document-layout

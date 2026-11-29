@@ -114,3 +114,9 @@ Bagian ini memperbarui temuan historis di atas; jangan membaca kesimpulan tabel 
 Density per aplikasi kini diimplementasikan untuk tabel/kontrol standar pada workspace autentikasi dan Studio. Pengaturan organization-scoped memakai system_settings yang sudah ada, tiga preset, admin-only, revision guard dan audit atomik. Pratinjau, reset eksplisit, fallback/error state, target sentuh mobile dan isolasi print diuji. Lihat `docs/WORKSPACE-DENSITY.md`. Dengan demikian density tidak lagi termasuk backlog implementasi dalam matriks historis di atas; persistensi pada target/akun nyata tetap belum UAT.
 
 Regresi lokal setelah penambahan ini: seluruh 23 script `test:*` pada package.json, typecheck, build, tes keamanan/atomicity migrasi terpisah dan diff whitespace check lulus. Tidak ada remote SQL/migrasi/email/Production yang dijalankan untuk perubahan density. Keberhasilan lokal tidak menyelesaikan blocker migrasi fitur lain atau memastikan Neon RLS target menerima setting tersebut.
+
+## Penyelesaian tambahan: metadata riwayat konfigurasi
+
+Studio Rilis & Riwayat kini membaca metadata audit enam jenis konfigurasi dengan filter tanggal WIB/jenis dan keyset pagination 25 catatan. Loader admin-only, organization-scoped dan allowlist action/entity; tidak membaca snapshot/rahasia. Tautan proyek Vercel dikoreksi. Ini bukan release approval, live deployment status atau rollback; indikator pengunci fitur tersebut tetap ada. Lihat `docs/STUDIO-CONFIGURATION-HISTORY.md`.
+
+Seluruh 25 script test package, typecheck, build dan tes migrasi terpisah lulus lokal setelah perubahan ini. Tidak ada remote SQL/migrasi/Production yang dijalankan. Persistensi density dan pembacaan audit dengan role runtime target tetap memerlukan UAT, bukan disimpulkan dari suite lokal.

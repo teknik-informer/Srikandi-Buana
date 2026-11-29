@@ -1,0 +1,76 @@
+// Optional isolated harness dependencies; see docs/TOPBAR-ACTION-DIRECTORY.md.
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+import { brotliDecompressSync } from 'node:zlib';
+import { execFileSync } from 'node:child_process';
+const deps = createRequire(new URL('../.cache/responsive-test/package.json', import.meta.url));
+const { build } = deps('esbuild');
+const { chromium: playwright } = deps('playwright-core');
+const chromiumModule = deps.resolve('@sparticuz/chromium');
+const { default: chromium } = await import(pathToFileURL(chromiumModule).href);
+import { readFileSync, readdirSync, mkdirSync, existsSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import assert from 'node:assert/strict';
+
+const root = process.cwd();
+// Minimal sandbox images may lack NSS. Use the browser package's own libraries.
+if (process.platform === 'linux') {
+  const libraryRoot = join(root, '.cache/responsive-test/al2023');
+  if (!existsSync(join(libraryRoot, 'lib/libnspr4.so'))) {
+    mkdirSync(libraryRoot, {recursive: true});
+    const archive = join(root, '.cache/responsive-test/al2023.tar');
+    writeFileSync(archive, brotliDecompressSync(readFileSync(join(dirname(chromiumModule), '../bin/al2023.tar.br'))));
+    execFileSync('tar', ['-xf', archive, '-C', libraryRoot]);
+  }
+  process.env.LD_LIBRARY_PATH = join(libraryRoot, 'lib') + (process.env.LD_LIBRARY_PATH ? ':' + process.env.LD_LIBRARY_PATH : '');
+}
+const bundle = await build({
+  stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';
+   import {ConfigHistory} from './src/components/studio/config-history';
+   import {parseHistoryFilter} from './src/lib/studio-history-schema';
+   const params=Object.fromEntries(new URLSearchParams(location.search));
+   const parsed=parseHistoryFilter(params),filter=parsed.filter;
+   const events=Array.from({length:25},(_,i)=>({id:'30000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),action:'design_theme.settings.updated',actor_ref:i?'00000001':null,occurred_at:'2026-11-29T10:00:00.123456Z',display_time:'29 Nov 2026, 17:00:00'}));
+   const result={filter,events:params.empty||params.unavailable||parsed.error?[]:events,error:parsed.error,unavailable:!!params.unavailable,nextCursor:params.empty||params.unavailable||parsed.error?null:'2026-11-29T10:00:00.123456Z|30000000-0000-4000-8000-000000000025'};
+   createRoot(document.getElementById('root')).render(<main className="mx-auto max-w-6xl p-4"><ConfigHistory result={result}/></main>);`,resolveDir:root,loader:'tsx'},
+  bundle:true,write:false,jsx:'automatic',platform:'browser',alias:{'@':root+'/src'},define:{'process.env.NODE_ENV':'"production"'},
+  plugins:[{name:'history-boundaries',setup(plugin){
+   plugin.onResolve({filter:/^next\/link$/},args=>({path:args.path,namespace:'mock'}));
+   plugin.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:"import React from 'react';export default function Link(props){return React.createElement('a',props);}",loader:'js',resolveDir:root}));
+  }}],
+});
+const css = readdirSync(root+'/.next/static/chunks').filter(file=>file.endsWith('.css')).map(file=>readFileSync(root+'/.next/static/chunks/'+file,'utf8')).join('\n');
+const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>${bundle.outputFiles[0].text.replaceAll('</script>','<\\/script>')}</script></body></html>`;
+const server=createServer((request,response)=>{response.setHeader('Content-Type','text/html');response.end(html);});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try {
+  browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+  const page=await browser.newPage(); const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  for(const width of [320,390,768,1200]){
+   await page.setViewportSize({width,height:900});
+   await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis`);
+   await page.getByRole('heading',{name:'Riwayat perubahan konfigurasi'}).waitFor();
+   assert.equal(await page.getByRole('listitem').count(),25);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow at '+width);
+   assert.ok(await page.getByText('Akun tidak tercatat / sudah dihapus',{exact:false}).count());
+   await page.getByLabel('Jenis konfigurasi',{exact:true}).selectOption('theme');
+   await page.getByLabel('Dari tanggal').fill('2026-11-01');await page.getByLabel('Sampai tanggal').fill('2026-11-29');
+   await page.getByRole('button',{name:'Terapkan filter'}).click();
+   await page.waitForURL(url=>url.searchParams.get('kind')==='theme');
+   const older=page.getByRole('link',{name:'Catatan lebih lama'});const href=await older.getAttribute('href');
+   assert.ok(href.includes('kind=theme')&&href.includes('from=2026-11-01')&&href.includes('cursor='));
+   await older.click();await page.getByRole('link',{name:'Kembali ke awal'}).waitFor();
+   await page.getByRole('link',{name:'Kembali ke awal'}).click();await page.waitForURL(url=>!url.searchParams.has('cursor'));
+   await page.getByRole('link',{name:'Reset filter'}).click();await page.waitForURL(url=>!url.search);
+   console.log(width+'px: 25 audit records, responsive filters, next/first/reset navigation PASS');
+  }
+  await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis?unavailable=1`);await page.getByRole('alert').waitFor();
+  assert.match(await page.getByRole('alert').innerText(),/bukan riwayat kosong/);
+  await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis?empty=1`);await page.getByText('Belum ada catatan konfigurasi',{exact:false}).waitFor();assert.equal(await page.getByRole('alert').count(),0);
+  await page.goto(`http://127.0.0.1:${server.address().port}/studio/rilis?cursor=bad`);await page.getByRole('alert').waitFor();assert.equal(await page.getByRole('link',{name:'Catatan lebih lama'}).count(),0);
+  assert.deepEqual(errors,[]);
+
+} finally {if(browser) await browser.close(); await new Promise(resolve=>server.close(resolve));}
