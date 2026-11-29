@@ -101,6 +101,9 @@ export async function getIdentity(): Promise<AppIdentity | null> {
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const sql = getV9Sql();
   const result = await sql`
+    WITH request_context AS MATERIALIZED (
+      SELECT set_config('v9.session_token_hash', ${tokenHash}, true)
+    )
     SELECT
       account.id AS user_id,
       organization.id AS organization_id,
@@ -111,6 +114,7 @@ export async function getIdentity(): Promise<AppIdentity | null> {
       unit.name AS unit_name,
       field_app.field_key
     FROM v9.sessions AS session
+    CROSS JOIN request_context
     INNER JOIN v9.user_accounts AS account
       ON account.id = session.user_id
     INNER JOIN v9.role_assignments AS assignment
@@ -213,8 +217,12 @@ export async function revokeCurrentSession(): Promise<void> {
       const tokenHash = createHash("sha256").update(token).digest("hex");
       const sql = getV9Sql();
       await sql`
+        WITH session_context AS MATERIALIZED (
+          SELECT set_config('v9.session_token_hash', ${tokenHash}, true)
+        )
         UPDATE v9.sessions
         SET revoked_at = now()
+        FROM session_context
         WHERE token_hash = ${tokenHash}
           AND revoked_at IS NULL
       `;
