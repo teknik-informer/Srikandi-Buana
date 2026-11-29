@@ -160,7 +160,7 @@ export async function POST(request: Request) {
       FROM asset INNER JOIN audit ON true
     `;
     const row = rowsFromResult<{ id: string; file_name: string; mime_type: string; size_bytes: number }>(inserted)[0];
-    if (!row) return fail("Berkas tersimpan di Cloudinary, tetapi pencatatan metadata gagal. Hubungi administrator.", 502);
+    if (!row) return fail("Berkas sudah diterima Cloudinary, tetapi pencatatan aplikasi belum selesai. Tekan Coba Lagi pada kolom unggah yang sama agar metadata dicatat tanpa membuat berkas kedua.", 502);
 
     return NextResponse.json({ ...row, message: "Berkas berhasil diunggah." }, {
       status: 201,
