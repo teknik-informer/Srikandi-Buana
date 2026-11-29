@@ -100,7 +100,7 @@ export const MEGA_MENU: MenuSection[] = [
     feature: {
       eyebrow: "PROGRAM & KEGIATAN",
       title: "Program dan kegiatan organisasi.",
-      body: "Satu arah kerja: organisasi kuat, keterampilan tumbuh, usaha berdaya.",
+      body: "Informasi program akan ditayangkan setelah kegiatan, indikator, dan cakupan publikasinya disetujui.",
       href: "/program",
       linkLabel: "Lihat seluruh program",
     },
@@ -163,7 +163,7 @@ export const MEGA_MENU: MenuSection[] = [
           {
             label: "Produk anggota",
             href: "/produk",
-            desc: "Kopi, madu, gula aren, dan olahan kebun",
+            desc: "Katalog hasil anggota yang telah disetujui untuk publikasi",
             icon: "bag",
           },
           {
