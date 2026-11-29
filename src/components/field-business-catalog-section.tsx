@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { Package, Warehouse, Boxes, Plus } from "lucide-react";
 import {
@@ -140,6 +141,7 @@ function resultNotice(result?: string, mode: "katalog" | "persediaan" = "katalog
     "duplicate-warehouse-code": { tone: "warning", text: "Kode gudang sudah digunakan." },
     "stock-movement-recorded": { tone: "success", text: "Mutasi persediaan berhasil dicatat dan saldo gudang diperbarui." },
     "stock-insufficient-or-unavailable": { tone: "warning", text: "Produk/gudang tidak aktif, atau stok tersedia tidak cukup setelah memperhitungkan jumlah yang dicadangkan." },
+    "stock-movement-duplicate-key": { tone: "warning", text: "Permintaan mutasi ini sudah dipakai untuk data yang berbeda. Muat ulang formulir sebelum mencatat mutasi baru." },
     "invalid": { tone: "warning", text: "Periksa kembali data yang diisi. Ada nilai yang belum valid." },
     "error": { tone: "danger", text: "Sistem tidak dapat menyimpan perubahan. Periksa koneksi atau hubungi administrator." },
     "field-unavailable": { tone: "warning", text: "Aplikasi bidang Usaha belum aktif untuk organisasi ini." },
@@ -157,6 +159,7 @@ export async function FieldBusinessCatalogSection({
   result?: string;
 }) {
   const identity = await requireIdentity("field:usaha:read");
+  const stockMovementIdempotencyKey = randomUUID();
   const canWrite = can(identity, "field:usaha:business:write");
   const canApprove = can(identity, "organization:team:approve");
   const canSeeCost = canWrite || canApprove;
@@ -440,6 +443,7 @@ export async function FieldBusinessCatalogSection({
           <Card>
             <CardHeader title="Catat mutasi stok" subtitle="Pilih produk dan gudang aktif. Stok tidak dapat dikurangi di bawah jumlah yang dicadangkan." />
             <form action={recordBusinessInventoryMovement} className="grid gap-3 p-4 sm:grid-cols-2">
+              <input type="hidden" name="idempotency_key" value={stockMovementIdempotencyKey} />
               <div className="sm:col-span-2"><label htmlFor="movement-product" className="mb-1 block text-[11px] font-semibold text-ink2">Produk</label><select id="movement-product" name="product_id" required defaultValue="" className="sb-input"><option value="" disabled>Pilih produk</option>{stockProducts.map((product) => <option key={product.id} value={product.id}>{product.sku} · {product.product_name} ({product.unit_label})</option>)}</select></div>
               <div><label htmlFor="movement-warehouse" className="mb-1 block text-[11px] font-semibold text-ink2">Gudang</label><select id="movement-warehouse" name="warehouse_id" required defaultValue="" className="sb-input"><option value="" disabled>Pilih gudang</option>{activeWarehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.warehouse_code} · {warehouse.warehouse_name}</option>)}</select></div>
               <div><label htmlFor="movement-type" className="mb-1 block text-[11px] font-semibold text-ink2">Jenis mutasi</label><select id="movement-type" name="movement_type" className="sb-input"><option value="receipt">Penerimaan</option><option value="adjustment_in">Penyesuaian masuk</option><option value="adjustment_out">Penyesuaian keluar</option><option value="return_in">Retur masuk</option></select></div>
