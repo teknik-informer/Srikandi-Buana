@@ -1,10 +1,10 @@
 "use server";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { can, requireIdentity } from "@/lib/session";
-import { getV9Sql, rowsFromResult } from "@/lib/db";
+import { getV9Sql, rowsFromResult, runV9Transaction } from "@/lib/db";
 import { getSecretariatTemplate } from "@/lib/secretariat-templates";
 
 const CATEGORIES = ["SK", "Laporan", "SOP", "Surat", "Notulen", "Publikasi"] as const;
@@ -101,8 +101,73 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
 
   let created = false;
   try {
-    const sql = getV9Sql();
-    const result = await sql`
+    if (uploadedAsset) {
+      const attachment = uploadedAsset;
+      const newDocumentId = randomUUID();
+      const [documentResult, fileResult] = await runV9Transaction((transactionSql) => [
+        transactionSql`
+          INSERT INTO v9.secretariat_documents (
+            id, organization_id, number, title, category, document_date,
+            owner_label, visibility, status, description, created_by, updated_by
+          )
+          VALUES (
+            ${newDocumentId}::uuid, ${identity.organizationId}, NULLIF(${number}, ''),
+            ${title}, ${category}, ${documentDate}::date, ${owner}, ${visibility},
+            'draft', NULLIF(${description}, ''), ${identity.userId}, ${identity.userId}
+          )
+          RETURNING id::text AS id
+        `,
+        transactionSql`
+          WITH parent AS (
+            SELECT id, organization_id, reference_no, title, number, status, visibility
+            FROM v9.secretariat_documents
+            WHERE id = ${newDocumentId}::uuid
+              AND organization_id = ${identity.organizationId}
+            FOR UPDATE
+          ),
+          inserted_file AS (
+            INSERT INTO v9.secretariat_document_files (
+              document_id, revision_no, file_name, mime_type, size_bytes, sha256,
+              file_data, asset_id, uploaded_by
+            )
+            SELECT parent.id, 1, ${attachment.file_name}, ${attachment.mime_type},
+              ${attachment.size_bytes}, ${attachment.sha256}, NULL,
+              ${attachment.id}::uuid, ${identity.userId}
+            FROM parent
+            RETURNING id, document_id, revision_no
+          ),
+          audit AS (
+            INSERT INTO v9.audit_events (
+              organization_id, actor_user_id, action, entity_type, entity_id, after_state
+            )
+            SELECT parent.organization_id, ${identity.userId}, 'secretariat_document.registered',
+              'secretariat_document', parent.id::text,
+              jsonb_build_object(
+                'reference_no', parent.reference_no,
+                'title', parent.title,
+                'number', parent.number,
+                'status', parent.status,
+                'visibility', parent.visibility,
+                'file_attached', true,
+                'file_name', ${attachment.file_name}::text,
+                'file_sha256', ${attachment.sha256}::text
+              )
+            FROM parent
+            INNER JOIN inserted_file ON inserted_file.document_id = parent.id
+            RETURNING id
+          )
+          SELECT parent.id::text AS id
+          FROM parent
+          INNER JOIN inserted_file ON inserted_file.document_id = parent.id
+          INNER JOIN audit ON true
+        `
+      ]);
+      created = rowsFromResult<{ id: string }>(documentResult).length === 1 &&
+        rowsFromResult<{ id: string }>(fileResult).length === 1;
+    } else {
+      const sql = getV9Sql();
+      const result = await sql`
+
       WITH inserted_document AS (
         INSERT INTO v9.secretariat_documents (
           organization_id, number, title, category, document_date,
@@ -140,11 +205,11 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
           ${identity.userId}
         FROM inserted_document
         INNER JOIN v9.file_assets AS asset
-          ON asset.id = ${uploadedAsset?.id ?? null}
+          ON asset.id = NULL::uuid
           AND asset.organization_id = ${identity.organizationId}
           AND asset.uploaded_by = ${identity.userId}
           AND asset.status = 'active'
-        WHERE ${Boolean(uploadedAsset)}
+        WHERE false
         RETURNING id, document_id, revision_no
       ),
       audit AS (
@@ -173,7 +238,8 @@ export async function registerSecretariatDocument(formData: FormData): Promise<v
       FROM inserted_document
       INNER JOIN audit ON true
     `;
-    created = rowsFromResult<{ id: string }>(result).length === 1;
+      created = rowsFromResult<{ id: string }>(result).length === 1;
+    }
   } catch (error) {
     logFailure("secretariat-document-register", error);
     const message = error instanceof Error ? error.message.toLowerCase() : "";
@@ -360,11 +426,52 @@ export async function finalizeSecretariatDocument(formData: FormData): Promise<v
   const id = String(formData.get("document_id") ?? "").trim();
   if (!validUuid(id)) redirect("/app/sekretariat/dokumen?result=invalid");
 
+  const sql = getV9Sql();
+  let requiredFieldKeys: string[] = [];
+  let generatedTemplateCode: string | null = null;
+  let preflightValid = false;
+  try {
+    const documentResult = await sql`
+      SELECT document.status, latest_generation.template_code
+      FROM v9.secretariat_documents AS document
+      LEFT JOIN LATERAL (
+        SELECT generation.template_code
+        FROM v9.secretariat_document_generations AS generation
+        WHERE generation.document_id = document.id
+        ORDER BY generation.revision_no DESC
+        LIMIT 1
+      ) AS latest_generation ON true
+      WHERE document.id = ${id}
+        AND document.organization_id = ${identity.organizationId}
+      LIMIT 1
+    `;
+    const document = rowsFromResult<{status:string; template_code:string|null}>(documentResult)[0];
+    if (document?.status === "draft") {
+      generatedTemplateCode = document.template_code;
+      if (!generatedTemplateCode) {
+        preflightValid = true;
+      } else {
+        const template = getSecretariatTemplate(generatedTemplateCode);
+        if (template) {
+          requiredFieldKeys = template.fields.filter((field) => field.required).map((field) => field.key);
+          preflightValid = true;
+        }
+      }
+    }
+  } catch (error) {
+    logFailure("secretariat-document-finalize-preflight", error);
+    redirect(`/app/sekretariat/dokumen/${id}/cetak?result=error`);
+  }
+  if (!preflightValid) redirect(`/app/sekretariat/dokumen/${id}/cetak?result=not-ready`);
+
+  const requiredFieldJson = JSON.stringify(requiredFieldKeys);
   let finalized = false;
   try {
-    const sql = getV9Sql();
     const result = await sql`
-      WITH target AS (
+      WITH required_fields AS (
+        SELECT jsonb_array_elements_text(${requiredFieldJson}::jsonb) AS field_key
+      ),
+      target AS (
         UPDATE v9.secretariat_documents AS document
         SET
           status = 'final',
@@ -375,6 +482,29 @@ export async function finalizeSecretariatDocument(formData: FormData): Promise<v
         WHERE document.id = ${id}
           AND document.organization_id = ${identity.organizationId}
           AND document.status = 'draft'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM required_fields AS required
+            WHERE NOT EXISTS (
+              SELECT 1
+              FROM v9.secretariat_document_generations AS generation
+              CROSS JOIN LATERAL jsonb_array_elements(
+                COALESCE(generation.content_json->'groups', '[]'::jsonb)
+              ) AS section(group_data)
+              CROSS JOIN LATERAL jsonb_array_elements(
+                COALESCE(section.group_data->'fields', '[]'::jsonb)
+              ) AS field(field_data)
+              WHERE generation.document_id = document.id
+                AND generation.template_code = ${generatedTemplateCode}
+                AND generation.revision_no = (
+                  SELECT max(latest.revision_no)
+                  FROM v9.secretariat_document_generations AS latest
+                  WHERE latest.document_id = document.id
+                )
+                AND field.field_data->>'key' = required.field_key
+                AND NULLIF(BTRIM(field.field_data->>'value'), '') IS NOT NULL
+            )
+          )
           AND (
             EXISTS (
               SELECT 1 FROM v9.secretariat_document_files AS file
@@ -424,7 +554,7 @@ export async function finalizeSecretariatDocument(formData: FormData): Promise<v
     redirect("/app/sekretariat/dokumen?result=error");
   }
 
-  if (!finalized) redirect("/app/sekretariat/dokumen?result=not-ready");
+  if (!finalized) redirect(`/app/sekretariat/dokumen/${id}/cetak?result=incomplete`);
   revalidatePath("/app/sekretariat/dokumen");
   revalidatePath("/dokumen");
   redirect("/app/sekretariat/dokumen?result=finalized");
@@ -635,7 +765,9 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
       ? raw.replace(/\r\n?/g, "\n").trim()
       : raw.trim().replace(/\s+/g, " ");
 
-    if ((field.required && !value) || value.length > field.maxLength) {
+    // Drafts are intentionally saveable in stages. Required fields are enforced
+    // at finalization, so users never lose partial work while preparing a document.
+    if (value.length > field.maxLength) {
       redirect(`/app/sekretariat/template/${template.code}?result=invalid`);
     }
     if (field.type === "date" && value && !validDate(value)) {
@@ -660,8 +792,8 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
         value: values.get(key) ?? "",
         type: definition.type,
       };
-    }).filter((field) => field.value !== ""),
-  })).filter((section) => section.fields.length > 0);
+    }),
+  }));
 
   let organization: { legal_name: string; short_name: string; address: string | null } | undefined;
   try {
@@ -709,7 +841,84 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
 
   let saved: { id: string; revision_no: number; operation: "created" | "revised" } | undefined;
   try {
-    const result = await sql`
+    if (!documentId) {
+      const newDocumentId = randomUUID();
+      const [documentResult, generationResult] = await runV9Transaction((transactionSql) => [
+        transactionSql`
+          WITH organization AS (
+            SELECT id FROM v9.organizations
+            WHERE id = ${identity.organizationId} AND status = 'active'
+          )
+          INSERT INTO v9.secretariat_documents (
+            id, organization_id, number, title, category, document_date,
+            owner_label, visibility, status, description,
+            source_meeting_id, source_minutes_id, source_letter_id,
+            source_field_activity_id, source_field_program_id, source_field_key,
+            created_by, updated_by
+          )
+          SELECT
+            ${newDocumentId}::uuid, organization.id, NULLIF(${number}, ''), ${title},
+            ${template.category}, ${documentDate}::date, ${owner}, ${visibility}, 'draft',
+            ${'Dibuat melalui Generator ' + template.name + '. Periksa isi dan kewenangan sebelum finalisasi.'},
+            NULLIF(${sourceMeetingId}, '')::uuid, NULLIF(${sourceMinutesId}, '')::uuid,
+            NULLIF(${sourceLetterId}, '')::uuid, NULLIF(${sourceFieldActivityId}, '')::uuid,
+            NULLIF(${sourceFieldProgramId}, '')::uuid, ${resolvedSourceFieldKey},
+            ${identity.userId}, ${identity.userId}
+          FROM organization
+          RETURNING id::text AS id, reference_no, organization_id, title, number, category, visibility, status
+        `,
+        transactionSql`
+          WITH parent AS (
+            SELECT id, organization_id, reference_no, title, number, category, visibility, status
+            FROM v9.secretariat_documents
+            WHERE id = ${newDocumentId}::uuid
+              AND organization_id = ${identity.organizationId}
+            FOR UPDATE
+          ),
+          generation AS (
+            INSERT INTO v9.secretariat_document_generations (
+              document_id, revision_no, template_code, content_json, content_sha256, created_by
+            )
+            SELECT id, 1, ${template.code}, ${contentJson}::jsonb, ${contentSha256}, ${identity.userId}
+            FROM parent
+            RETURNING id, document_id, revision_no
+          ),
+          audit AS (
+            INSERT INTO v9.audit_events (
+              organization_id, actor_user_id, action, entity_type, entity_id, before_state, after_state
+            )
+            SELECT
+              parent.organization_id, ${identity.userId}, 'secretariat_document.generated',
+              'secretariat_document', parent.id::text, NULL,
+              jsonb_build_object(
+                'reference_no', parent.reference_no,
+                'template_code', ${template.code}::text,
+                'template_name', ${template.name}::text,
+                'title', parent.title,
+                'revision_no', generation.revision_no,
+                'content_sha256', ${contentSha256}::text,
+                'status', parent.status,
+                'source_reference', ${sourceReference}::text,
+                'source_field_key', ${resolvedSourceFieldKey}::text
+              )
+            FROM parent
+            INNER JOIN generation ON generation.document_id = parent.id
+            RETURNING id
+          )
+          SELECT parent.id::text AS id, generation.revision_no, 'created'::text AS operation
+          FROM parent
+          INNER JOIN generation ON generation.document_id = parent.id
+          INNER JOIN audit ON true
+        `
+      ]);
+      const insertedDocument = rowsFromResult<{ id: string }>(documentResult)[0];
+      const insertedGeneration = rowsFromResult<{ id: string; revision_no: number; operation: 'created' | 'revised' }>(generationResult)[0];
+      if (insertedDocument && insertedGeneration) {
+        saved = { id: insertedDocument.id, revision_no: insertedGeneration.revision_no, operation: 'created' };
+      }
+    } else {
+      const result = await sql`
+
       WITH organization AS (
         SELECT id
         FROM v9.organizations
@@ -856,7 +1065,8 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
       INNER JOIN generation ON generation.document_id = next_revision.id
       INNER JOIN audit ON true
     `;
-    saved = rowsFromResult<{ id: string; revision_no: number; operation: "created" | "revised" }>(result)[0];
+      saved = rowsFromResult<{ id: string; revision_no: number; operation: "created" | "revised" }>(result)[0];
+    }
   } catch (error) {
     logFailure("secretariat-document-generator-save", error);
     const message = error instanceof Error ? error.message.toLowerCase() : "";

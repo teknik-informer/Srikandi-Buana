@@ -101,4 +101,19 @@ for (const clientSource of [uploadField, previewClient, shareButton]) {
   assert.doesNotMatch(clientSource, /CLOUDINARY_API_SECRET|CLOUDINARY_API_KEY/);
 }
 
+assert.match(cloudinary, /findCloudinaryAssetByPublicId/);
+assert.match(cloudinary, /context=true/);
+assert.match(cloudinary, /upload_request_id/);
+assert.match(cloudinary, /upload_fingerprint/);
+assert.match(cloudinary, /matchesSameRequest/);
+assert.ok(upload.includes('form.get("upload_id")'));
+assert.match(upload, /uploadFingerprint/);
+assert.match(upload, /existingResult/);
+assert.match(upload, /sameRequest/);
+assert.match(upload, /Tekan Coba Lagi/);
+assert.match(uploadField, /sessionStorage/);
+assert.ok(uploadField.includes('form.set("upload_id", requestId)'));
+assert.match(uploadField, /Coba lagi/);
+assert.ok(uploadField.includes("uploadFile(selectedFile, uploadId, retryStorageKey)"));
+
 console.log("Cloudinary file service contract: PASS");

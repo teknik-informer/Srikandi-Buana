@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { BookOpenCheck, CircleCheck, ClipboardCheck, Scale } from "lucide-react";
 import {
   Badge,
@@ -284,7 +285,7 @@ export async function FinanceJournalSection({ result }: { result?: string }) {
       {canWrite ? (
         <Card className="mt-5">
           <CardHeader title="Buat jurnal umum" subtitle="Draf baru tidak mengubah saldo buku besar sampai jurnal disetujui dan diposting." action={<BookOpenCheck size={16} className="text-muted" />} />
-          <FinanceJournalComposer accounts={accounts} budgets={budgets} />
+          <FinanceJournalComposer accounts={accounts} budgets={budgets} idempotencyKey={randomUUID()} />
         </Card>
       ) : null}
 

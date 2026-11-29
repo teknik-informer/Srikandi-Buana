@@ -19,6 +19,11 @@ export interface CloudinaryUploadResult {
   bytes: number;
 }
 
+interface CloudinaryAdminResource extends CloudinaryUploadResult {
+  type?: string;
+  context?: { custom?: Record<string, string> };
+}
+
 export interface StoredFileAsset {
   id: string;
   organization_id: string;
@@ -95,19 +100,43 @@ export async function verifyFileSignature(file: File): Promise<Buffer> {
   return bytes;
 }
 
+async function findCloudinaryAssetByPublicId(input: {
+  config: CloudinaryConfig;
+  resourceType: "image" | "video" | "raw";
+  publicId: string;
+}): Promise<CloudinaryAdminResource | null> {
+  const encodedPublicId = input.publicId.split("/").map((part) => encodeURIComponent(part)).join("/");
+  const url = "https://api.cloudinary.com/v1_1/" + input.config.cloudName +
+    "/resources/" + input.resourceType + "/authenticated/" + encodedPublicId + "?context=true";
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Authorization: "Basic " + Buffer.from(input.config.apiKey + ":" + input.config.apiSecret).toString("base64"),
+    },
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  const payload = await response.json() as CloudinaryAdminResource & { error?: { message?: string } };
+  if (!response.ok) {
+    throw new Error(payload.error?.message || "Cloudinary asset recovery lookup failed.");
+  }
+  return payload;
+}
+
 export async function uploadCloudinaryAsset(input: {
   bytes: Buffer;
   fileName: string;
   mimeType: string;
   organizationId: string;
   assetId: string;
+  uploadFingerprint: string;
 }): Promise<CloudinaryUploadResult> {
   const config = getCloudinaryConfig();
   const resourceType = resourceTypeForMime(input.mimeType);
   const form = new FormData();
   const blob = new Blob([new Uint8Array(input.bytes)], { type: input.mimeType });
   form.set("file", blob, input.fileName);
-  form.set("folder", `srikandi-buana/${input.organizationId}`);
+  form.set("folder", "srikandi-buana/" + input.organizationId);
   const rawExtensionByMime: Record<string, string> = {
     "application/pdf": "pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
@@ -115,32 +144,60 @@ export async function uploadCloudinaryAsset(input: {
     "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
   };
   const publicId = resourceType === "raw"
-    ? `${input.assetId}.${rawExtensionByMime[input.mimeType] ?? "bin"}`
+    ? input.assetId + "." + (rawExtensionByMime[input.mimeType] ?? "bin")
     : input.assetId;
   form.set("public_id", publicId);
   form.set("type", "authenticated");
   form.set("overwrite", "false");
   form.set("unique_filename", "false");
   form.set("use_filename", "false");
+  form.set("context", "upload_request_id=" + input.assetId + "|upload_fingerprint=" + input.uploadFingerprint);
 
   const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${config.cloudName}/${resourceType}/upload`,
+    "https://api.cloudinary.com/v1_1/" + config.cloudName + "/" + resourceType + "/upload",
     {
       method: "POST",
       headers: {
-        Authorization: `Basic ${Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString("base64")}`,
+        Authorization: "Basic " + Buffer.from(config.apiKey + ":" + config.apiSecret).toString("base64"),
       },
       body: form,
       cache: "no-store",
     },
   );
   const payload = await response.json() as CloudinaryUploadResult & { error?: { message?: string } };
-  if (!response.ok || !payload.asset_id || !payload.public_id || !payload.version || payload.bytes !== input.bytes.byteLength) {
-    throw new Error(payload.error?.message || "Cloudinary menolak unggahan berkas.");
+  if (response.ok && payload.asset_id && payload.public_id && payload.version && payload.bytes === input.bytes.byteLength) {
+    return payload;
   }
-  return payload;
-}
 
+  const errorMessage = payload.error?.message || "Cloudinary menolak unggahan berkas.";
+  const alreadyExists = response.status === 409 || /already exists|already been taken|public id.*exists/i.test(errorMessage);
+  if (alreadyExists) {
+    const existing = await findCloudinaryAssetByPublicId({ config, resourceType, publicId });
+    if (!existing) throw new Error(errorMessage);
+    const context = existing.context?.custom ?? {};
+    const matchesSameRequest = existing.public_id === publicId &&
+      existing.resource_type === resourceType && existing.type === "authenticated" &&
+      existing.bytes === input.bytes.byteLength &&
+      context.upload_request_id === input.assetId &&
+      context.upload_fingerprint === input.uploadFingerprint;
+    if (!matchesSameRequest) {
+      throw new Error("Cloudinary sudah memiliki ID unggahan ini, tetapi isi atau pemilik permintaannya berbeda. Pilih berkas kembali untuk membuat permintaan baru.");
+    }
+    if (!existing.asset_id || !existing.version) {
+      throw new Error("Cloudinary menemukan berkas lama, tetapi metadata pemulihannya belum lengkap.");
+    }
+    return {
+      asset_id: existing.asset_id,
+      public_id: existing.public_id,
+      version: existing.version,
+      resource_type: existing.resource_type,
+      format: existing.format,
+      bytes: existing.bytes,
+    };
+  }
+
+  throw new Error(errorMessage);
+}
 export function sha256Hex(value: string | Buffer): string {
   return createHash("sha256").update(value).digest("hex");
 }

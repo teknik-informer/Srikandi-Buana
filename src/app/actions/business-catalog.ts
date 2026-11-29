@@ -480,9 +480,10 @@ export async function recordBusinessInventoryMovement(formData: FormData): Promi
   const quantity = Number(quantityText);
   const sourceReference = normalize(String(formData.get("source_reference") ?? ""));
   const note = String(formData.get("note") ?? "").trim();
+  const idempotencyKey = String(formData.get("idempotency_key") ?? "").trim();
 
   if (
-    !validUuid(productId) || !validUuid(warehouseId) ||
+    !validUuid(productId) || !validUuid(warehouseId) || !validUuid(idempotencyKey) ||
     !MOVEMENT_TYPES.includes(movementType as (typeof MOVEMENT_TYPES)[number]) ||
     !Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000 ||
     Math.round(quantity * 1000) !== quantity * 1000 ||
@@ -585,7 +586,7 @@ export async function recordBusinessInventoryMovement(formData: FormData): Promi
         INSERT INTO v9.business_inventory_movements (
           organization_id, field_key, product_id, warehouse_id, movement_type,
           quantity, on_hand_before, on_hand_delta, on_hand_after,
-          source_reference, note, recorded_by
+          source_reference, note, recorded_by, idempotency_key
         )
         SELECT
           calculated.organization_id,
@@ -599,7 +600,8 @@ export async function recordBusinessInventoryMovement(formData: FormData): Promi
           calculated.on_hand_after,
           NULLIF(${sourceReference}, ''),
           NULLIF(${note}, ''),
-          ${identity.userId}
+          ${identity.userId},
+          ${idempotencyKey}::uuid
         FROM calculated
         INNER JOIN stock_updated
           ON stock_updated.product_id = calculated.product_id
@@ -632,6 +634,39 @@ export async function recordBusinessInventoryMovement(formData: FormData): Promi
     recorded = rowsFromResult<MutationRow>(result).length === 1;
   } catch (reason) {
     fail("business-inventory-movement", reason);
+    const candidateCode = reason && typeof reason === "object" && "code" in reason ? reason.code : null;
+    const isDuplicate = candidateCode === "23505" ||
+      (reason instanceof Error && reason.message.includes("business_inventory_movements_org_idempotency_key_uq"));
+    if (isDuplicate) {
+      try {
+        const recoverySql = getV9Sql();
+        const priorResult = await recoverySql`
+          SELECT id::text AS id, product_id::text AS product_id, warehouse_id::text AS warehouse_id,
+            movement_type, quantity::text AS quantity, source_reference, note
+          FROM v9.business_inventory_movements
+          WHERE organization_id = ${identity.organizationId}
+            AND recorded_by = ${identity.userId}
+            AND idempotency_key = ${idempotencyKey}::uuid
+          LIMIT 1
+        `;
+        const prior = rowsFromResult<{ id: string; product_id: string; warehouse_id: string; movement_type: string; quantity: string; source_reference: string | null; note: string | null }>(priorResult)[0];
+        if (prior) {
+          const sameRequest = prior.product_id === productId &&
+            prior.warehouse_id === warehouseId &&
+            prior.movement_type === movementType &&
+            Number(prior.quantity) === quantity &&
+            prior.source_reference === (sourceReference || null) &&
+            prior.note === (note || null);
+          if (sameRequest) {
+            refreshCatalog();
+            redirect(catalogPath("stock-movement-recorded", "persediaan"));
+          }
+          redirect(catalogPath("stock-movement-duplicate-key", "persediaan"));
+        }
+      } catch (recoveryReason) {
+        fail("business-inventory-movement-idempotency-recovery", recoveryReason);
+      }
+    }
     redirect(catalogPath("error", "persediaan"));
   }
 

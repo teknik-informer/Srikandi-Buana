@@ -1,8 +1,9 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getV9Sql, rowsFromResult } from "@/lib/db";
+import { getV9Sql, rowsFromResult, runV9Transaction } from "@/lib/db";
 import { requireIdentity } from "@/lib/session";
 
 const MEETING_TYPES = ["pengurus", "bidang", "anggota"] as const;
@@ -52,70 +53,64 @@ export async function createSecretariatMeeting(formData: FormData): Promise<void
 
   let created = false;
   try {
-    const sql = getV9Sql();
-    const result = await sql`
-      WITH organization AS (
-        SELECT id, timezone
-        FROM v9.organizations
-        WHERE id = ${identity.organizationId}
-          AND status = 'active'
-        LIMIT 1
-      ),
-      inserted AS (
+    const meetingId = randomUUID();
+    const [meetingResult, minutesResult] = await runV9Transaction((transactionSql) => [
+      transactionSql`
         INSERT INTO v9.secretariat_meetings (
-          organization_id, title, meeting_type, meeting_date,
+          id, organization_id, title, meeting_type, meeting_date,
           time_label, location, description, unit_id, open_to_public,
           created_by, updated_by
         )
         SELECT
-          organization.id,
-          ${title},
-          ${meetingType},
-          ${meetingDate}::date,
-          NULLIF(${timeLabel}, ''),
-          NULLIF(${location}, ''),
-          NULLIF(${description}, ''),
-          unit.id,
-          ${openToPublic},
-          ${identity.userId},
-          ${identity.userId}
-        FROM organization
+          ${meetingId}::uuid, organization.id, ${title}, ${meetingType}, ${meetingDate}::date,
+          NULLIF(${timeLabel}, ''), NULLIF(${location}, ''), NULLIF(${description}, ''),
+          unit.id, ${openToPublic}, ${identity.userId}, ${identity.userId}
+        FROM v9.organizations AS organization
         LEFT JOIN v9.organization_units AS unit
           ON unit.organization_id = organization.id
           AND unit.unit_key = NULLIF(${unitKey}, '')
-        RETURNING id, organization_id, reference_no, title, meeting_date, status
-      ),
-      draft_minutes AS (
-        INSERT INTO v9.secretariat_minutes (meeting_id, revision_no, status, prepared_by, prepared_by_label)
-        SELECT inserted.id, 1, 'draft', ${identity.userId}, ${identity.name}
-        FROM inserted
-        RETURNING id
-      ),
-      audit AS (
-        INSERT INTO v9.audit_events (
-          organization_id, actor_user_id, action, entity_type, entity_id, after_state
-        )
-        SELECT
-          inserted.organization_id,
-          ${identity.userId},
-          'secretariat_meeting.created',
-          'secretariat_meeting',
-          inserted.id::text,
-          jsonb_build_object(
-            'reference_no', inserted.reference_no,
-            'title', inserted.title,
-            'meeting_date', inserted.meeting_date,
-            'status', inserted.status
+        WHERE organization.id = ${identity.organizationId}
+          AND organization.status = 'active'
+        RETURNING id::text AS id
+      `,
+      transactionSql`
+        WITH meeting AS (
+          SELECT id, organization_id, reference_no, title, meeting_date, status
+          FROM v9.secretariat_meetings
+          WHERE id = ${meetingId}::uuid
+            AND organization_id = ${identity.organizationId}
+        ),
+        draft_minutes AS (
+          INSERT INTO v9.secretariat_minutes (meeting_id, revision_no, status, prepared_by, prepared_by_label)
+          SELECT meeting.id, 1, 'draft', ${identity.userId}, ${identity.name}
+          FROM meeting
+          RETURNING id, meeting_id
+        ),
+        audit AS (
+          INSERT INTO v9.audit_events (
+            organization_id, actor_user_id, action, entity_type, entity_id, after_state
           )
-        FROM inserted
-        INNER JOIN draft_minutes ON true
-        RETURNING id
-      )
-      SELECT inserted.id::text AS id
-      FROM inserted
-      INNER JOIN audit ON true
-    `;
-    created = rowsFromResult<{ id: string }>(result).length === 1;
+          SELECT
+            meeting.organization_id, ${identity.userId}, 'secretariat_meeting.created',
+            'secretariat_meeting', meeting.id::text,
+            jsonb_build_object(
+              'reference_no', meeting.reference_no,
+              'title', meeting.title,
+              'meeting_date', meeting.meeting_date,
+              'status', meeting.status
+            )
+          FROM meeting
+          INNER JOIN draft_minutes ON draft_minutes.meeting_id = meeting.id
+          RETURNING id
+        )
+        SELECT meeting.id::text AS id
+        FROM meeting
+        INNER JOIN draft_minutes ON draft_minutes.meeting_id = meeting.id
+        INNER JOIN audit ON true
+      `
+    ]);
+    created = rowsFromResult<{ id: string }>(meetingResult).length === 1 &&
+      rowsFromResult<{ id: string }>(minutesResult).length === 1;
   } catch (error) {
     logFailure("secretariat-meeting-create", error);
     redirect("/app/sekretariat/rapat?result=error");
