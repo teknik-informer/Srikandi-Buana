@@ -132,3 +132,9 @@ Pengujian handler/query PGlite dan browser mencakup batas 500/501, validasi/rang
 Ekspor riwayat kini memiliki proses unduhan di halaman, status pending, pembatalan di browser dan retry tanpa menghapus filter. Error server/network/session/non-CSV ditampilkan sebagai pesan lokal yang tidak memuat body error mentah; tidak berpindah ke JSON jika JS aktif. Hasil lama yang dibatalkan tidak menimpa retry; URL Blob dibersihkan. Native GET tetap menjadi fallback tanpa JS. Sukses bukan klaim file pasti tersimpan di disk.
 
 Suite browser yang diperluas lulus untuk 422/503/403, jaringan/redirect/HTML/kosong/oversize, validasi tanggal lokal, cancel/retry, filename aman dan Object URL cleanup. Seluruh 25 suite package, typecheck, build, tes migrasi terpisah serta diff check lulus lokal setelah perubahan. Tidak mengubah endpoint/grants/RLS/Production dan bukan pengganti authenticated UAT.
+
+## Penyelesaian tambahan: composer widget Beranda
+
+Studio Dashboard kini menyimpan urutan enam widget Beranda terpasang dan satu/dua kolom desktop, dengan preview, reset eksplisit, admin-only, CAS revision dan audit atomik di system_settings. Beranda menyusun node server menurut urutan DOM dan tetap mempertahankan guard izin/domain yang lama; null widget tidak membuat slot kosong. Tidak ada widget bebas, layout per peran atau pengubahan dashboard domain lain. Metadata audit Layout Beranda juga masuk ke allowlist riwayat/CSV.
+
+Seluruh 27 suite test package, typecheck/build, tes migrasi terpisah dan diff check lulus lokal. Browser 320/390/768/1200 memverifikasi urutan/kolom/null widgets, reset/save dan unavailable. Tidak ada remote SQL/migrasi/credential/Production yang diubah. Persistensi dan akses beberapa peran pada deployment tetap belum UAT. Lihat `docs/LAUNCHER-WIDGET-LAYOUT.md` untuk lingkup dan batas.

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import {getLauncherLayout} from "@/lib/launcher-layout";
+import {LauncherLayoutEditor} from "@/components/studio/launcher-layout-editor";
 import type { Metadata } from "next";
 import { ArrowRight, ChartNoAxesCombined, LayoutDashboard } from "lucide-react";
 import { Card, CardHeader, Notice, ComingSoonBadge } from "@/components/ui";
@@ -20,24 +22,26 @@ const dashboards = [
 ];
 
 export default async function DashboardStudio() {
-  await requireRoles(["platform_admin", "organization_admin"]);
+  const identity = await requireRoles(["platform_admin", "organization_admin"]);
+  const layout = await getLauncherLayout(identity.organizationId);
   return (
     <div className="pb-10">
       <AppBanner
         {...APP_IDENTITY.studio}
         eyebrow="Studio Pengelola · Dashboard Builder"
         title="Dashboard organisasi"
-        lead="Indeks dashboard operasional yang sudah terpasang dan dapat dibuka sesuai kewenangan. Pengaturan grid dan widget per peran belum menjadi konfigurasi dinamis yang tersimpan."
+        lead="Atur urutan widget dan kolom Beranda Aplikasi organisasi. Dashboard domain lain tetap mengikuti kode dan kewenangan masing-masing; konfigurasi per peran belum tersedia."
         facts={[
           `${dashboards.length} dashboard terdaftar`,
           "Akses mengikuti kewenangan akun",
-          "Konfigurasi widget masih dikendalikan kode",
+          "Composer Beranda organization-scoped",
         ]}
         actions={[
           { href: "/app", label: "Buka Beranda Aplikasi", primary: true },
         ]}
       />
 
+      <LauncherLayoutEditor key={layout.settings.revision} settings={layout.settings} available={layout.available} />
       <Card>
         <CardHeader
           title="Dashboard yang tersedia"
@@ -58,8 +62,8 @@ export default async function DashboardStudio() {
       </Card>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Notice tone="warning" title={<span className="inline-flex flex-wrap items-center gap-2"><ComingSoonBadge label="Dashboard Builder" /> Widget registry belum tersedia</span>}>
-          Belum ada tabel layout dashboard, konfigurasi widget, filter, atau audience per komponen. Tampilan dashboard saat ini dirakit pada halaman domain dan memakai query server sesuai hak akses.
+        <Notice tone="warning" title={<span className="inline-flex flex-wrap items-center gap-2"><ComingSoonBadge label="Dashboard Builder" /> Widget bebas & layout per peran belum tersedia</span>}>
+          Composer Beranda hanya mengatur urutan enam widget terpasang dan jumlah kolom, memakai system_settings dan audit. Tidak menyediakan widget/query bebas, filter data baru, audience per widget, atau layout dashboard domain lain. Query dan pembatasan akses tetap ditetapkan pada server.
         </Notice>
         <Card className="p-4">
           <div className="flex items-center gap-2 text-[12.5px] font-semibold text-ink">

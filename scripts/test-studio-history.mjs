@@ -64,6 +64,9 @@ try{
  for(const role of ['secretary','member','chair']){scope.identity.roleKey=role;await assert.rejects(load(),/Forbidden/);await assert.rejects(getStudioConfigHistoryExport(exportParams),/Forbidden/);await assert.rejects(GET(new Request('https://example.invalid/studio/rilis/ekspor')),/Forbidden/);assert.equal(scope.queries,count);}
  scope.identity={organizationId:other,roleKey:'platform_admin'};result=await load();assert.equal(result.events.length,1);assert.ok(result.events[0].id.endsWith('100'),'Admin scoped to active organization');
  const otherExport=await getStudioConfigHistoryExport(exportParams);assert.equal(otherExport.ok,true);assert.equal(otherExport.events.length,1,'Export scoped to active organization');
+ await insert(9000,org,'launcher_layout.settings.updated','launcher_layout');
+ assert.equal((await load({kind:'launcher'})).events.length,0,'Launcher layout audit remains tenant-scoped');
+ scope.identity.organizationId=org;assert.equal((await load({kind:'launcher'})).events.length,1,'New launcher layout setting included in allowlisted history');
  scope.fail=true;result=await load();assert.equal(result.unavailable,true);assert.equal(result.events.length,0);
  const unavailable=await GET(new Request('https://example.invalid/studio/rilis/ekspor?'+new URLSearchParams(exportParams)));assert.equal(unavailable.status,503);assert.match(unavailable.headers.get('cache-control'),/no-store/);assert.ok(!(await unavailable.text()).includes('fixture-sensitive-error'));
  assert.doesNotMatch(source,/SELECT[\s\S]*?(?:audit\.before_state|audit\.after_state|account\.email)/);

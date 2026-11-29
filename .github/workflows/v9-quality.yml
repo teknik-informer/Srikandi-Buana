@@ -95,6 +95,9 @@ jobs:
       - name: Studio configuration history and pagination isolation
         run: npm run test:studio-history
 
+      - name: Launcher widget layout settings and permissions
+        run: npm run test:launcher-layout
+
       - name: TypeScript validation
         run: npm run typecheck
 
@@ -114,6 +117,7 @@ jobs:
           npm run test:studio-responsive
           npm run test:workspace-responsive
           npm run test:workspace-density-responsive
+          npm run test:launcher-layout-responsive
           npm run test:studio-history-responsive
           npm run test:document-endorsement-layout
           npm run test:document-layout

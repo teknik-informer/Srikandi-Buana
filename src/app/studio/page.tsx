@@ -37,7 +37,7 @@ const BUILDERS = [
   {
     name: "Dashboard Studio",
     href: "/studio/dashboard",
-    description: "Dashboard operasional dapat dibuka sesuai izin. Pengaturan grid, widget, dan tata letak per peran belum tersimpan.",
+    description: "Urutan widget dan kolom Beranda dapat disimpan untuk organisasi. Widget bebas dan layout per peran/dashboard domain masih belum tersedia.",
     status: "Dashboard aktif",
     comingSoon: "Widget Layout",
     icon: <Blocks size={16} />,

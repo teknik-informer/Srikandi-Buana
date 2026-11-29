@@ -9,7 +9,7 @@ export function ConfigHistory({result}:{result:ConfigHistoryResult}){
  const exportDates=defaultHistoryExportDates(filter);
  return <section id="riwayat-konfigurasi" className="mt-5 scroll-mt-24 rounded-xl border border-line bg-white p-4 sm:p-5" aria-labelledby="history-heading">
   <h2 id="history-heading" className="text-base font-semibold">Riwayat perubahan konfigurasi</h2>
-  <p className="mt-2 text-sm text-muted">Catatan audit organisasi ini untuk pengaturan situs, profil, kebijakan, teks masuk, tema, dan kepadatan. Hanya metadata ditampilkan; bukan isi konfigurasi, kredensial, snapshot pemulihan, atau bukti deployment. Waktu dalam WIB.</p>
+  <p className="mt-2 text-sm text-muted">Catatan audit organisasi ini untuk pengaturan situs, profil, kebijakan, teks masuk, tema, kepadatan, dan layout Beranda. Hanya metadata ditampilkan; bukan isi konfigurasi, kredensial, snapshot pemulihan, atau bukti deployment. Waktu dalam WIB.</p>
   <form method="get" action="/studio/rilis#riwayat-konfigurasi" className="mt-4 flex min-w-0 flex-wrap items-end gap-3">
    <label className="min-w-0 flex-1 text-sm">Jenis konfigurasi<select aria-label="Jenis konfigurasi" name="kind" className="sb-input mt-1" defaultValue={filter.kind}><option value="all">Semua konfigurasi</option>{CONFIG_HISTORY_KINDS.map(item=><option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
    <label className="min-w-0 text-sm">Dari tanggal<input className="sb-input mt-1" type="date" name="from" defaultValue={filter.from} min="1900-01-01" max="2199-12-31"/></label>
