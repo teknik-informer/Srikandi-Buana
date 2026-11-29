@@ -160,3 +160,47 @@ Temuan hanya ditutup bila:
 - bila menyentuh Production, terdapat change approval, backup/restore proof, migration/deployment record, dan post-release smoke test.
 
 **Keputusan akhir audit snapshot ini: BELUM LULUS.** Rehabilitasi berjalan bertahap; tidak ada status “patuh mutlak” atau sertifikasi yang boleh diumumkan dari dokumen dan pemeriksaan ini saja.
+
+
+## 8. Rehabilitasi Tahap 1 — hasil CI dan Preview, 29 November 2026
+
+Perubahan dikerjakan pada cabang `rehab/sop-spbe-sni-iso-2026-11-29`, berbasis commit Production `2b94f281ae834d23a8f618c28d002bcc5b65e0ea`. Tidak ada perubahan terhadap database, migrasi, role/grant, environment secret, domain alias, atau deployment Production.
+
+### Artefak dan perubahan
+
+- `docs/standards/SOP-PENGEMBANGAN-PENGELOLAAN-WEBSITE.md`: rancangan SOP pengembangan dan operasi, gerbang kebutuhan sampai operasi, UAT, change/release control, keamanan, privasi, backup/restore, aksesibilitas, insiden dan rekaman.
+- `docs/standards/MATRIX-KETERTERAPAN-SPBE-SNI-ISO.md`: matriks membedakan kewajiban hukum yang relevan, benchmark mutu, QMS/ISMS/PIMS, SNI yang terverifikasi, serta prasyarat klaim sertifikasi.
+- Register ini: bukti audit snapshot dan status rehabilitasi.
+- `src/app/layout.tsx`: metadataBase diselaraskan dengan domain Production `https://srikandibuana.vercel.app`.
+- `src/app/robots.ts` dan `src/app/sitemap.ts`: endpoint metadata publik tersedia.
+- `scripts/verify-public-seo-metadata.mjs`: kontrak untuk mencegah domain lama, publikasi rute privat, dan rute kebijakan yang tidak tersedia pada sitemap.
+
+### Exact-head CI dan Preview evidence
+
+| Pemeriksaan | Bukti | Hasil |
+|---|---|---|
+| GitHub PR | [PR #93 — Draft rehabilitasi tahap 1](https://github.com/teknik-informer/Srikandi-Buana/pull/93) | Open / Draft / Unmerged |
+| Exact head | `18f2bbe15fbb004e1da67c28666ff75c9b1d41eb` | Diverifikasi |
+| GitHub Actions | Run #1216 / `46221292035` | Success |
+| Regression | Organization reporting dan core workspace shell contracts, termasuk SEO | Success |
+| TypeScript | `npm run typecheck` | Success |
+| Production build | `next build` | Success |
+| Vercel Preview | `dpl_2cNaNQMADVYNvQ7u7kX1JQekXEFT` | READY |
+| Preview URL | https://admin-dashboard-ex8opgwz0-teknik-informer.vercel.app | Dapat diakses untuk smoke test |
+| Canonical homepage | `https://srikandibuana.vercel.app` | Benar; host lama tidak ditemukan pada HTML homepage |
+| `/robots.txt` | HTTP 200 | Lulus |
+| `/sitemap.xml` | HTTP 200; 14 URL | Lulus |
+| 14 URL sitemap | Seluruh rute yang diuji memberikan HTTP 200 | Lulus |
+| Error/fatal runtime logs | Tidak ada log error/fatal pada deployment Preview dalam jendela 30 menit yang diperiksa | Tidak ditemukan; bukan bukti tidak adanya seluruh error aplikasi |
+
+Rute Preview yang diperiksa: `/`, `/profil`, `/program`, `/pelatihan`, `/kegiatan`, `/kabar`, `/galeri`, `/kemitraan`, `/dokumen`, `/faq`, `/kontak`, `/gabung`, `/privasi`, dan `/bantuan`. Semuanya HTTP 200. Pemeriksaan pertama menemukan beberapa URL kebijakan CMS mengembalikan 404; URL tersebut dikeluarkan dari sitemap dan pengujian diulang pada exact head terbaru.
+
+### Status setelah tahap 1
+
+**Selesai untuk cakupan rehabilitasi tahap 1:** dokumen SOP/matriks/register, perbaikan metadata domain kanonis, robots, sitemap yang hanya mencantumkan rute terverifikasi, CI exact-head, dan Preview smoke test.
+
+**Belum selesai untuk keseluruhan rehabilitasi:** tenant isolation Production (RLS 0/63), runtime principal Production, seluruh role/action/scope dan side-effect proof, authenticated browser UAT lintas persona, independent security review, transfer data lintas negara, DPA vendor, retensi data, kanal hak subjek data, backup schedule/restore rehearsal, RTO/RPO, aksesibilitas manual WCAG 2.2 AA, incident/release evidence, dan pengesahan SOP oleh Pengurus.
+
+PR #93 tetap Draft. PR #92 / Issue #90 tetap menjadi gerbang keamanan P0 di QA; jangan gabungkan atau promosikan RLS ke Production tanpa seluruh acceptance evidence dan persetujuan perubahan Production tersendiri.
+
+**Keputusan:** rehabilitasi tahap 1 lulus pemeriksaan CI dan smoke test Preview. Sistem secara keseluruhan tetap **BELUM LULUS AUDIT MENYELURUH** dan tidak boleh diklaim tersertifikasi SPBE/SNI/ISO atau patuh mutlak.
