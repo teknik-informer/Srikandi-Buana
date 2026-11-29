@@ -1241,10 +1241,25 @@ BEGIN
   END IF;
 
   FOREACH table_name IN ARRAY domain_tables LOOP
-    EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
-      INTO visible_rows;
-    IF visible_rows <> 0 THEN
-      RAISE EXCEPTION 'External viewer can read % row(s) from v9.%', visible_rows, table_name;
+    IF table_name = 'organizations' THEN
+      -- The portal viewer may see its assigned organization profile, but no
+      -- other tenant's organization row.
+      EXECUTE 'SELECT count(*) FROM v9.organizations WHERE id <> v9.get_public_organization_id()'
+        INTO visible_rows;
+      IF visible_rows <> 0 THEN
+        RAISE EXCEPTION 'External viewer can read % other-tenant organization row(s).', visible_rows;
+      END IF;
+      EXECUTE 'SELECT count(*) FROM v9.organizations WHERE id = v9.get_public_organization_id()'
+        INTO visible_rows;
+      IF visible_rows <> 1 THEN
+        RAISE EXCEPTION 'External viewer must read exactly its assigned organization profile.';
+      END IF;
+    ELSE
+      EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
+        INTO visible_rows;
+      IF visible_rows <> 0 THEN
+        RAISE EXCEPTION 'External viewer can read % row(s) from v9.%', visible_rows, table_name;
+      END IF;
     END IF;
   END LOOP;
 END
