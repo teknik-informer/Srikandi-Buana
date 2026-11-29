@@ -737,3 +737,55 @@ No credentials, session tokens, connection URLs, organization data, or table con
 
 
 **Additional navigation correction:** an outgoing letter with a linked generated document now opens that document’s `/app/sekretariat/dokumen/{document_id}/cetak` review/print page from “Buka naskah”; only a letter without a linked document opens the `TPL-KEL` Generator. The source-integration contract checks this distinction.
+
+
+## 12.20 Default privilege hardening — migration 0049, 29 November 2026
+
+**Target:** QA only — Neon project `holy-night-99324539`, branch `br-snowy-forest-b46i5pqx` (`phase1-integration-rehearsal-20261116`), database `neondb`, PostgreSQL 18.7. Migration principal `neondb_owner`; runtime principal `v9_app`. No Production database, Vercel Production environment, application data or deployment was changed.
+
+### Finding and remediation
+
+The read-only QA catalog audit found two defense-in-depth gaps in the earlier v2 state:
+
+1. `v9_app` still had direct SELECT/INSERT/UPDATE/DELETE grants on `v9.bootstrap_state` and `v9.schema_migrations`, despite the deliberate absence of RLS policies on these infrastructure tables.
+2. The migration owner `neondb_owner` had schema-level default grants for future V9 tables (`arwd`) and sequences (`rU`) to `v9_app`. These automatic grants would make new objects accessible unless the migration author remembered a separate revoke.
+3. PostgreSQL's global default routine ACL still included `PUBLIC EXECUTE` for routines created by `neondb_owner`. This could expose future functions by default if a developer omitted explicit grants.
+
+Migration `db/migrations/0049_v9_default_privilege_hardening.sql` applies these changes atomically:
+
+- Revoke all schema-`v9` default table privileges from `v9_app`.
+- Revoke all schema-`v9` default sequence privileges from `v9_app`.
+- Revoke the global default `EXECUTE` privilege from `PUBLIC` for future functions created by `neondb_owner`. PostgreSQL does not support removing a global default privilege by schema; this intentionally affects future routines created by this owner across schemas. Existing functions are not changed. The existing per-schema `public.authenticated` default ACL is not altered.
+- Revoke every direct table privilege from `v9_app` on `bootstrap_state` and `schema_migrations`.
+- Run in-migration assertions and upsert the exact ledger checksum `sha256:v9-default-privilege-hardening-20261129`.
+
+### Exact QA preflight and postflight
+
+| Check | Before | After |
+|---|---|---|
+| QA target state | Ready, non-default, parent `br-mute-meadow-b4rhx1mn` | Same branch; no swap or promotion |
+| Migration principal | `neondb_owner` | `neondb_owner` |
+| Runtime principal | `v9_app` | `v9_app` |
+| Tables in `v9` | 63 | 63 |
+| RLS enabled / FORCE RLS | 63 / 63 | 63 / 63 |
+| RLS policies / tables covered | 78 / 61 | 78 / 61 |
+| Direct rights on two system tables | CRUD granted | No SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER |
+| Default V9 table grant to runtime | `arwd` | Absent |
+| Default V9 sequence grant to runtime | `rU` | Absent |
+| Global future-function PUBLIC EXECUTE | Present implicitly | Revoked; owner-only global default |
+| Operational grants | Organizations/memberships reads, finance journal insert/update, sequence USAGE | Preserved; all 21 V9 sequences retain runtime USAGE |
+| Runtime flags | non-superuser/non-BYPASSRLS/non-CREATEROLE/non-CREATEDB; not owner member | Same |
+| System table SELECT via `v9_app` | Available before migration | Both attempts return SQLSTATE 42501 permission denied |
+| Ledger | No 0049 row | Exact migration name/checksum recorded |
+
+The migration was applied as one transaction with its postflight assertion and ledger write. It did not insert, update or delete business-domain records. No rollback snapshot was created; the target was a non-root QA child branch and the earlier project branch-limit restriction remained. The operation is limited to ACL/default-ACL metadata and is documented as a forward-only QA hardening change pending independent rollback review.
+
+### CI evidence
+
+Exact tested code/test head before the documentation-only evidence entry: `a8fc6f40a5c09e69c094efbed17bcde79306588b`. GitHub Actions V9.2 quality gate run **#1230** (`46228929823`) completed successfully: PostgreSQL 16 tenant integration, TypeScript validation and Next.js production build all passed. The disposable runner applies migration 0049 twice after the legacy blanket grants to test rerun safety, and checks both system-table denial and absence of default runtime/PUBLIC grants. Live QA postflight above separately confirms the same ACL results on the PostgreSQL 18.7 QA branch.
+
+### Operational control after 0049
+
+Every new V9 table, sequence, or routine now requires deliberate least-privilege grants in its migration. A new SECURITY DEFINER helper must have a pinned safe `search_path`, its owner reviewed, PUBLIC execution revoked, and EXECUTE granted only to the exact required runtime principal. New objects must add a policy or a written default-deny justification. Do not reintroduce blanket grants or `GRANT EXECUTE ON ALL FUNCTIONS` without table-/function-level review.
+
+**Scope decision:** this remediation closes the observed direct infrastructure-table grant and automatic default-grant gaps in QA. It does not close the entire Issue #90 acceptance gate: the 63-table query/action/side-effect inventory, the complete operation-level negative tests, authenticated Preview UAT across legitimate personas, independent security review, and deployment/recovery documentation remain open. It does not authorize Production promotion.
