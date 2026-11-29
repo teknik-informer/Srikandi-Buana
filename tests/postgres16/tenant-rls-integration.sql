@@ -1194,6 +1194,26 @@ DECLARE
   private_settings integer;
   programs integer;
   memberships integer;
+  table_name text;
+  visible_rows bigint;
+  domain_tables text[] := ARRAY[
+    'agriculture_cycles','agriculture_harvests','agriculture_plots','agriculture_visits',
+    'audit_events','business_agreements','business_customers','business_inventory_movements',
+    'business_milestones','business_opportunities','business_order_items','business_order_payments',
+    'business_orders','business_partners','business_product_stock','business_products',
+    'business_warehouses','field_activities','field_applications','field_program_indicators',
+    'field_programs','field_tasks','field_team_assignments','field_workplans','file_assets',
+    'file_share_links','finance_accounts','finance_budget_lines','finance_budgets',
+    'finance_cash_accounts','finance_contribution_allocations','finance_journal_lines',
+    'finance_journals','finance_periods','login_rate_limits','member_community_replies',
+    'member_community_reports','member_community_topics','membership_interests','memberships',
+    'organization_units','organizations','outbox_events','people','person_interests',
+    'role_assignments','secretariat_document_files','secretariat_document_generations',
+    'secretariat_documents','secretariat_letters','secretariat_meeting_attendance',
+    'secretariat_meeting_decisions','secretariat_meetings','secretariat_minutes','sessions',
+    'system_settings','training_assessments','training_certificates','training_enrollments',
+    'training_sessions','user_accounts'
+  ];
 BEGIN
   SELECT count(*) INTO private_settings
   FROM v9.system_settings WHERE setting_key='qa_private';
@@ -1210,6 +1230,18 @@ BEGIN
   IF memberships <> 0 THEN
     RAISE EXCEPTION 'NGO viewer must not read operational member records.';
   END IF;
+
+  IF cardinality(domain_tables) <> 61 THEN
+    RAISE EXCEPTION 'External viewer denial inventory must include exactly 61 domain tables.';
+  END IF;
+
+  FOREACH table_name IN ARRAY domain_tables LOOP
+    EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
+      INTO visible_rows;
+    IF visible_rows <> 0 THEN
+      RAISE EXCEPTION 'External viewer can read % row(s) from v9.%', visible_rows, table_name;
+    END IF;
+  END LOOP;
 END
 $external_scope$;
 COMMIT;
