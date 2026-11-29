@@ -112,3 +112,64 @@ Hasil berbeda karena snapshot branch berbeda. Role audit `neondb_owner` bukan bu
 ## 6. Catatan tindakan
 
 Pada commit dokumentasi ini **tidak ada penghapusan** file, Git branch, deployment, database branch, schema, tabel, atau record. Ini disengaja: dependency map source dan pemetaan database endpoint belum cukup untuk menjamin penghapusan aman. Menghapus data atau jalur yang masih menjadi parent/safety source justru akan menambah risiko regresi yang sedang kita perbaiki.
+
+
+## 7. Hasil pembersihan terkendali — 29 November 2026
+
+Bagian ini menggantikan status kandidat pada snapshot audit sebelumnya untuk item yang sudah dihapus.
+
+### 7.1 File yang telah dihapus dari branch rehabilitasi
+
+| Path | Status akhir | Dasar |
+|---|---|---|
+| `src/app/app/(area)/pengurus/dashboard-client.tsx` | `REMOVED` | Route Pengurus Production menggunakan halaman server-side `page.tsx`; client demo tidak diimpor |
+| `src/app/app/(area)/sekretariat/dashboard-client.tsx` | `REMOVED` | Route Sekretariat Production menggunakan halaman server-side |
+| `src/app/app/(area)/sekretariat/dokumen/dokumen-client.tsx` | `REMOVED` | Route dokumen server-side; client lama hanya memakai store demo |
+| `src/components/master-crud.tsx` | `REMOVED` | Hanya dikonsumsi oleh client dokumen lama |
+| `src/components/inventory-crud.tsx` | `REMOVED` | Tidak ditemukan consumer route aktif; seluruh CRUD memakai browser demo store |
+| `src/components/data-table.tsx` | `REMOVED` | Hanya dipakai oleh dua CRUD demo lama di atas |
+| `src/lib/store.tsx` | `REMOVED` | Store localStorage/seed; tidak dipasang oleh CoreShell Production dan semua consumer legacy pada branch ini dihapus/diputus |
+| `src/lib/site-settings.ts` | `REMOVED` | Bridge setting footer berbasis localStorage; jalur publik aktif memakai `public-site-settings.ts` dan `site-settings-schema.ts` |
+| `src/lib/finance.ts` | `REMOVED` | Kalkulator berbasis jurnal seed; tidak dikonsumsi route Finance server |
+| `src/lib/ledger.ts` | `REMOVED` | Tidak ada consumer pada source route aktif |
+| `src/data/coa.ts` | `MOVED` | Konfigurasi COA yang masih dipakai server action dipindah ke `src/features/finance/chart-of-accounts.ts` |
+| `src/data/types.ts` | `REPLACED` | Tipe Account yang dibutuhkan COA dipindah ke `src/features/finance/types.ts`; tipe seed lain tidak lagi dibutuhkan |
+| `src/data/content.ts` | `REMOVED` | Data publik seed lama tidak dipakai jalur halaman publik aktif |
+| `src/data/finance.ts` | `REMOVED` | Data jurnal/anggaran contoh tidak menjadi sumber Finance server |
+| `src/data/operations.ts` | `REMOVED` | Dataset operasi contoh lama tidak dipakai modul operasional V9 |
+| `src/data/organization.ts` | `REMOVED` | Dataset keanggotaan/surat/rapat contoh tidak dipakai route server aktif |
+| `scripts/check-finance.ts` | `REMOVED` | Pemeriksaan lama membaca jurnal/statement contoh dan tidak terdaftar dalam scripts quality gate |
+
+### 7.2 Kode bersama yang dipertahankan
+
+`src/components/act.tsx` tetap dipakai oleh client operasional untuk tombol, modal, field, input, pencarian, filter, dan empty state. Komponen demo `Toaster`, `DemoStateChip`, `ResetDemo` dan import store telah dilepas; kontrol bersama sekarang tidak membawa state operasional browser.
+
+Chart of Accounts dipertahankan sebagai konfigurasi domain Finance di `src/features/finance/chart-of-accounts.ts`. Perubahan import server action Finance telah dibuat untuk memakai path baru. Tidak ada penghapusan konfigurasi akun aktif tersebut.
+
+### 7.3 Neon branch yang telah dihapus
+
+| Branch | ID | Status |
+|---|---|---|
+| `srikandi-enterprise-v11-20261104` | `br-proud-union-b4lf7dic` | Delete berhasil; tidak lagi muncul dalam inventory branch |
+| `roles-activation-20261102` | `br-green-firefly-b4798dof` | Delete berhasil setelah child dihapus; tidak lagi muncul dalam inventory branch |
+
+Keduanya bukan default/root, bukan Production, tidak menjadi target Vercel `V9_DATABASE_URL` yang diaudit, dan tidak memiliki child saat dihapus.
+
+### 7.4 Sumber database yang masih dipertahankan
+
+1. `production` — data operasional aktif; tidak disentuh.
+2. `phase1-integration-rehearsal-20261116` dan ancestor-nya — QA chain yang dipakai konfigurasi Preview V9.2/tenant.
+3. `v9.2-prod-data-rehearsal-20261127` — Preview profile/content.
+4. Tiga safety branches — tetap disimpan sebagai salinan pemulihan; belum ada retention/recovery approval untuk menghapusnya.
+
+### 7.5 Pembersihan administratif yang belum dapat dilakukan melalui konektor
+
+- Git branch `arena/v9.2-preview` masih ada; tidak tersedia aksi delete Git ref pada konektor GitHub yang aktif.
+- Empat deployment historis Arena masih tercatat di Vercel; tidak tersedia aksi delete deployment pada konektor Vercel yang aktif.
+- Status ini tidak mengubah domain alias Production dan tidak menjadikan branch/deployment tersebut sumber UAT. Hapus melalui pengelolaan GitHub/Vercel secara langsung apabila pemilik repo menghendaki penghapusan administratif.
+
+### 7.6 CI setelah cleanup
+
+Cleanup code commit: `7e141ba87affc6356f787b8032272301564480d8`. Import COA telah diperbarui pada commit `7500d2b271d119f1588916de50feb3df488f37de`. Workflow `V9.2 quality gate` pada exact head sedang berjalan pada saat status ini dicatat; jangan klaim lulus sampai status final sukses. Preview dan browser UAT masih pending.
+
+Tidak ada perubahan ke Production data, schema, accounts, roles, runtime secrets, environment variables, domain, deployment alias, atau release.

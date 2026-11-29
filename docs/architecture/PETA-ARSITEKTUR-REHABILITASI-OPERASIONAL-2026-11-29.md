@@ -53,7 +53,7 @@ Pemisahan tersebut perlu dipertahankan. Yang perlu dirapikan adalah konsistensi 
 
 ### 2.3 Pola implementasi aktif
 
-- `CoreShell` membangun kerangka kerja bersama dan tidak memasang browser demo store.
+- `CoreShell` membangun kerangka kerja bersama dan tidak memasang browser demo store. Pada branch rehabilitasi, lapisan browser demo `src/lib/store.tsx`, store-backed legacy CRUD/dashboard clients, dan data seed operasional yang terputus telah dihapus. Kontrol UI bersama yang masih dipakai halaman operasional dipertahankan tanpa ketergantungan store demo.
 - Beranda aplikasi, Pengurus, Sekretariat, Keuangan, POS, halaman bidang, dan Portal memakai identitas server serta data/query V9.
 - Area Anggota menggunakan layanan data tersendiri di `src/lib/member-area.ts`.
 - Pencarian operasional memakai API dan layanan server; hasilnya harus mengikuti izin pengguna.
@@ -307,7 +307,7 @@ Status cabang rehabilitasi: satu pola awal sudah diterapkan pada Dashboard Keuan
 - [x] Ekstrak read model Dashboard Sekretariat ke `src/features/secretariat/server/dashboard.ts`; komponen tampilan tidak lagi memuat SQL sekretariat.
 - [ ] Lanjutkan ekstraksi read model Pengurus dan halaman besar lain, satu modul per PR.
 - [ ] Satukan status transition dan validasi lintas antarmuka tugas.
-- [ ] Audit referensi store/helper demo dan pisahkan file yang benar-benar tidak digunakan.
+- [x] Audit referensi store/helper demo; hapus store localStorage dan komponen seed/demo yang terbukti tidak terhubung ke route server Production. Konfigurasi COA yang masih dipakai layanan Finance dipindahkan ke `src/features/finance/`.
 
 ### Tahap C — Penyelesaian alur kerja
 - [ ] UAT penuh Sekretariat: surat, rapat, notulen, presensi, generator, revisi, berkas, cetak, arsip.

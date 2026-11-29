@@ -119,3 +119,34 @@ Branch parent tidak dapat dihapus selama masih memiliki child branch. Safety cop
 ## 7. Batas kesimpulan
 
 Audit ini tidak menyatakan bahwa data Production bocor, tidak menyatakan bahwa seluruh route/CRUD Production sempurna, dan tidak menyatakan database mana yang digunakan runtime sampai pemetaan endpoint dibuktikan. Dokumen ini adalah catatan teknis audit, bukan persetujuan perubahan Production.
+
+
+## 8. Cleanup database tambahan — 29 November 2026
+
+Dua branch lama yang tidak terhubung ke Vercel V9 Preview/Production yang terdaftar telah dihapus berurutan:
+
+| Branch yang dihapus | ID | Alasan |
+|---|---|---|
+| `srikandi-enterprise-v11-20261104` | `br-proud-union-b4lf7dic` | Leaf branch lama, bukan default/Production, tidak memiliki child, tidak ditemukan sebagai target `V9_DATABASE_URL`, dan tidak memiliki penulisan baru pada metadata branch |
+| `roles-activation-20261102` | `br-green-firefly-b4798dof` | Branch parent lama; dihapus setelah leaf di atas dihapus sehingga tidak lagi memiliki child; bukan default/Production dan tidak ditemukan pada pemetaan Preview saat ini |
+
+Kedua ID tidak lagi muncul pada inventory Neon aktif maupun hasil `include_deleted=true` setelah operasi penghapusan.
+
+### Branch yang dipertahankan setelah cleanup
+
+| Branch | ID | Alasan |
+|---|---|---|
+| `production` | `br-empty-hat-b4t6feq8` | Default/root; Production aktif |
+| `srikandi-v12-migration-qa-20261106` | `br-rapid-hat-b4ootg4j` | Parent chain untuk QA integrasi |
+| `srikandi-v12-sanitized-qa-20261106` | `br-mute-meadow-b4rhx1mn` | Parent bagi rehearsal yang dipakai Preview |
+| `phase1-integration-rehearsal-20261116` | `br-snowy-forest-b46i5pqx` | Target database Preview V9.2/tenant QA |
+| `v9.2-prod-data-rehearsal-20261127` | `br-shiny-mode-b45o8dci` | Target database Preview profile/content studio |
+| `srikandi-v12-production-safety-copy-20261107` | `br-proud-mountain-b4iil876` | Safety copy; retensi tetap dipertahankan |
+| `srikandi-production-safety-2026-11-10` | `br-round-bread-b43y0p1z` | Safety copy; retensi tetap dipertahankan |
+| `srikandi-production-safety-copy-20261110` | `br-restless-cake-b46tsmvg` | Safety copy; retensi tetap dipertahankan |
+
+Snapshot katalog Production dan QA tidak diubah. Penghapusan branch lama tidak menjalankan SQL pada Production.
+
+### Catatan batas penghapusan Git/Vercel
+
+Branch GitHub `arena/v9.2-preview` dan deployment Preview historisnya masih tercatat. Aksi GitHub yang tersedia pada koneksi ini tidak menyediakan penghapusan Git ref, dan aksi Vercel yang tersedia tidak menyediakan penghapusan deployment. Keduanya tidak menjadi alias domain Production dan tidak digunakan sebagai Preview rehabilitasi. Penghapusan administratif tersebut masih perlu dilakukan melalui kontrol repository/Vercel secara langsung.

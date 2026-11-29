@@ -18,9 +18,16 @@ Semua catatan di bawah merupakan perubahan repository yang dapat ditelusuri. Sta
 - Snapshot Neon yang berbeda menghasilkan jumlah tabel/status RLS berbeda. Setiap hasil kini dicatat per branch, bukan disatukan menjadi satu angka umum.
 - Dashboard Sekretariat dan Keuangan telah mempunyai service read-model pada branch rehabilitasi.
 
-### Not changed
-- Tidak ada kode Production, data operasional, akun, role, session, schema/migration Production, secret, environment variable, domain, alias, atau deployment Production yang diubah oleh pembaruan dokumentasi ini.
-- Tidak ada file legacy, branch Git, database branch, schema, tabel, atau record yang dihapus.
+### Cleanup executed on rehabilitation branch
+- Removed disconnected browser-demo/localStorage operational store `src/lib/store.tsx` and the retired seed-data modules that only fed that store and the legacy dashboards.
+- Removed obsolete, unmounted Pengurus/Sekretariat dashboard clients, the legacy Secretariat document client, CRUD components tied to the demo store, and the unused browser-local site-settings bridge.
+- Removed the disconnected finance/ledger demo calculators and the standalone seeded finance checker. The live Chart of Accounts was retained and moved under `src/features/finance/`.
+- Simplified shared `act.tsx` interaction primitives so active forms/search controls no longer import demo store hooks or expose demo reset/toast state.
+- Updated the core-shell quality contract to guard against reintroducing the retired legacy modules.
+- Deleted Neon branch `srikandi-enterprise-v11-20261104` (`br-proud-union-b4lf7dic`) and its now-childless parent `roles-activation-20261102` (`br-green-firefly-b4798dof`). Both disappeared from the active and include-deleted branch inventory after the delete operations.
+- No Production code, operational records, accounts, roles, sessions, Production schema/migrations, secrets, environment variables, domain aliases, or Production deployments were changed.
+- Neon Production, active QA/rehearsal branches, and all production safety-copy branches were retained.
+- The old Git branch `arena/v9.2-preview` and its historical Vercel deployment records remain pending manual cleanup because the connected GitHub/Vercel actions do not expose branch/deployment deletion; they do not serve the Production domain.
 
 ### Pending
 - Deployment Preview khusus PR #94 dari exact Production baseline dengan database QA terisolasi.
@@ -36,3 +43,10 @@ Semua catatan di bawah merupakan perubahan repository yang dapat ditelusuri. Sta
 - Build `READY` atau CI sukses tidak sama dengan UAT lulus.
 - Penghapusan file/database harus memiliki bukti tidak ada consumer aktif, referensi deployment, relasi parent/child, atau kebutuhan pemulihan.
 - Setiap perubahan Production dicatat di entry tersendiri beserta commit, deployment, migrasi (jika ada), UAT, persetujuan, dan rollback point.
+
+
+### Validation status after cleanup
+- Cleanup commit: `7e141ba87affc6356f787b8032272301564480d8`.
+- Finance action import correction: `7500d2b271d119f1588916de50feb3df488f37de`.
+- At the latest check, `V9.2 quality gate` was still `in_progress` on the cleanup head. Do not mark the change green until the exact-head workflow reports success.
+- Preview deployment and authenticated browser UAT remain pending.

@@ -110,3 +110,12 @@ Build atau status Vercel `READY` saja tidak membuktikan UAT. Untuk perubahan UI/
 ---
 
 **Catatan:** README dan changelog pada branch rehabilitasi ini adalah jejak perubahan yang menunggu review PR. Keduanya belum mengubah dokumentasi atau perilaku situs Production.
+
+
+## Legacy cleanup — 29 November 2026
+
+The disconnected browser-demo persistence layer has been removed from the rehabilitation branch: `src/lib/store.tsx`, its seeded operational data modules, localStorage site-settings bridge, and obsolete demo-only dashboard/CRUD clients are no longer part of this branch. Shared interaction controls remain but no longer import or bundle demo state. The Finance Chart of Accounts has been retained as active server configuration under `src/features/finance/`.
+
+Two unused Neon branches from the old enterprise/role-activation workstream were removed after checking that they were not default/Production branches, had no children, and were not referenced by current Vercel `V9_DATABASE_URL` Preview mappings. Active QA/rehearsal branches and all safety copies remain. See the cleanup register for exact paths and branch IDs.
+
+The old Git branch `arena/v9.2-preview` and its historical Vercel Preview deployment records remain pending manual repository/deployment cleanup; they are not used as Production or as the rehabilitation Preview. The connected GitHub/Vercel actions available for this task do not expose branch/deployment deletion.
