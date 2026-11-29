@@ -588,6 +588,224 @@ BEGIN
 END
 $audit_assertions$;
 
+
+-- Manual stock movements use one stable idempotency key per submitted form.
+-- A duplicate retry must roll back the second balance update and leave exactly
+-- one immutable movement/audit record.
+DO $manual_stock_movement_idempotency$
+DECLARE
+  balance_before numeric(14,3);
+  balance_after_first numeric(14,3);
+  balance_after_retry numeric(14,3);
+  movement_id uuid;
+  movement_count integer;
+  unique_violation_seen boolean := false;
+BEGIN
+  SELECT on_hand INTO balance_before
+  FROM v9.business_product_stock
+  WHERE product_id = 'c1000000-0000-4000-8000-000000000001'
+    AND warehouse_id = 'c3000000-0000-4000-8000-000000000003'
+    AND organization_id = v9.get_public_organization_id()
+  FOR UPDATE;
+
+  WITH locked AS MATERIALIZED (
+    SELECT product.id AS product_id, warehouse.id AS warehouse_id,
+      product.organization_id, product.field_key
+    FROM v9.business_products AS product
+    INNER JOIN v9.business_warehouses AS warehouse
+      ON warehouse.organization_id = product.organization_id
+      AND warehouse.field_key = product.field_key
+    WHERE product.id = 'c1000000-0000-4000-8000-000000000001'
+      AND warehouse.id = 'c3000000-0000-4000-8000-000000000003'
+      AND product.organization_id = v9.get_public_organization_id()
+      AND product.field_key = 'usaha'
+      AND product.status = 'active'
+      AND product.track_stock = true
+      AND warehouse.status = 'active'
+    FOR UPDATE OF product, warehouse
+  ),
+  locked_stock AS MATERIALIZED (
+    SELECT stock.product_id, stock.warehouse_id, stock.organization_id,
+      stock.field_key, stock.on_hand, stock.reserved
+    FROM v9.business_product_stock AS stock
+    INNER JOIN locked ON locked.product_id = stock.product_id
+      AND locked.warehouse_id = stock.warehouse_id
+      AND locked.organization_id = stock.organization_id
+      AND locked.field_key = stock.field_key
+    FOR UPDATE OF stock
+  ),
+  calculated AS (
+    SELECT locked.product_id, locked.warehouse_id, locked.organization_id,
+      locked.field_key, stock.on_hand AS on_hand_before, stock.reserved,
+      1::numeric(14,3) AS on_hand_delta,
+      stock.on_hand + 1::numeric(14,3) AS on_hand_after
+    FROM locked
+    INNER JOIN locked_stock AS stock USING (product_id, warehouse_id, organization_id, field_key)
+  ),
+  stock_updated AS (
+    UPDATE v9.business_product_stock AS stock
+    SET on_hand = calculated.on_hand_after,
+      updated_by = 'b8200000-0000-4000-8000-000000000820',
+      updated_at = now()
+    FROM calculated
+    WHERE stock.product_id = calculated.product_id
+      AND stock.warehouse_id = calculated.warehouse_id
+      AND stock.organization_id = calculated.organization_id
+      AND stock.field_key = calculated.field_key
+      AND calculated.on_hand_after >= calculated.reserved
+    RETURNING stock.product_id, stock.warehouse_id, stock.organization_id,
+      stock.field_key, stock.on_hand, stock.reserved
+  ),
+  movement AS (
+    INSERT INTO v9.business_inventory_movements (
+      organization_id, field_key, product_id, warehouse_id, movement_type,
+      quantity, on_hand_before, on_hand_delta, on_hand_after,
+      source_reference, note, recorded_by, idempotency_key
+    )
+    SELECT calculated.organization_id, calculated.field_key,
+      calculated.product_id, calculated.warehouse_id, 'receipt',
+      1, calculated.on_hand_before, calculated.on_hand_delta,
+      calculated.on_hand_after, 'QA-MANUAL-IDEMPOTENCY-001',
+      'Uji pengiriman ulang mutasi stok', 'b8200000-0000-4000-8000-000000000820',
+      'd9100000-0000-4000-8000-000000000910'
+    FROM calculated
+    INNER JOIN stock_updated USING (product_id, warehouse_id, organization_id, field_key)
+    RETURNING id
+  ),
+  audit AS (
+    INSERT INTO v9.audit_events (
+      organization_id, actor_user_id, action, entity_type, entity_id, after_state
+    )
+    SELECT v9.get_public_organization_id(),
+      'b8200000-0000-4000-8000-000000000820',
+      'business_inventory_movement.receipt',
+      'business_inventory_movement', movement.id::text,
+      jsonb_build_object('idempotency_key', 'd9100000-0000-4000-8000-000000000910')
+    FROM movement
+    RETURNING id
+  )
+  SELECT movement.id INTO movement_id FROM movement INNER JOIN audit ON true;
+
+  IF movement_id IS NULL THEN
+    RAISE EXCEPTION 'The first idempotent stock movement was not recorded.';
+  END IF;
+
+  SELECT on_hand INTO balance_after_first
+  FROM v9.business_product_stock
+  WHERE product_id = 'c1000000-0000-4000-8000-000000000001'
+    AND warehouse_id = 'c3000000-0000-4000-8000-000000000003'
+    AND organization_id = v9.get_public_organization_id();
+
+  IF balance_after_first <> balance_before + 1 THEN
+    RAISE EXCEPTION 'The first stock movement must increase stock by exactly one; before %, after %.',
+      balance_before, balance_after_first;
+  END IF;
+
+  BEGIN
+    WITH locked AS MATERIALIZED (
+      SELECT product.id AS product_id, warehouse.id AS warehouse_id,
+        product.organization_id, product.field_key
+      FROM v9.business_products AS product
+      INNER JOIN v9.business_warehouses AS warehouse
+        ON warehouse.organization_id = product.organization_id
+        AND warehouse.field_key = product.field_key
+      WHERE product.id = 'c1000000-0000-4000-8000-000000000001'
+        AND warehouse.id = 'c3000000-0000-4000-8000-000000000003'
+        AND product.organization_id = v9.get_public_organization_id()
+        AND product.field_key = 'usaha'
+        AND product.status = 'active'
+        AND product.track_stock = true
+        AND warehouse.status = 'active'
+      FOR UPDATE OF product, warehouse
+    ),
+    locked_stock AS MATERIALIZED (
+      SELECT stock.product_id, stock.warehouse_id, stock.organization_id,
+        stock.field_key, stock.on_hand, stock.reserved
+      FROM v9.business_product_stock AS stock
+      INNER JOIN locked ON locked.product_id = stock.product_id
+        AND locked.warehouse_id = stock.warehouse_id
+        AND locked.organization_id = stock.organization_id
+        AND locked.field_key = stock.field_key
+      FOR UPDATE OF stock
+    ),
+    calculated AS (
+      SELECT locked.product_id, locked.warehouse_id, locked.organization_id,
+        locked.field_key, stock.on_hand AS on_hand_before, stock.reserved,
+        1::numeric(14,3) AS on_hand_delta,
+        stock.on_hand + 1::numeric(14,3) AS on_hand_after
+      FROM locked
+      INNER JOIN locked_stock AS stock USING (product_id, warehouse_id, organization_id, field_key)
+    ),
+    stock_updated AS (
+      UPDATE v9.business_product_stock AS stock
+      SET on_hand = calculated.on_hand_after,
+        updated_by = 'b8200000-0000-4000-8000-000000000820',
+        updated_at = now()
+      FROM calculated
+      WHERE stock.product_id = calculated.product_id
+        AND stock.warehouse_id = calculated.warehouse_id
+        AND stock.organization_id = calculated.organization_id
+        AND stock.field_key = calculated.field_key
+        AND calculated.on_hand_after >= calculated.reserved
+      RETURNING stock.product_id, stock.warehouse_id, stock.organization_id,
+        stock.field_key, stock.on_hand, stock.reserved
+    ),
+    movement AS (
+      INSERT INTO v9.business_inventory_movements (
+        organization_id, field_key, product_id, warehouse_id, movement_type,
+        quantity, on_hand_before, on_hand_delta, on_hand_after,
+        source_reference, note, recorded_by, idempotency_key
+      )
+      SELECT calculated.organization_id, calculated.field_key,
+        calculated.product_id, calculated.warehouse_id, 'receipt',
+        1, calculated.on_hand_before, calculated.on_hand_delta,
+        calculated.on_hand_after, 'QA-MANUAL-IDEMPOTENCY-001',
+        'Uji pengiriman ulang mutasi stok', 'b8200000-0000-4000-8000-000000000820',
+        'd9100000-0000-4000-8000-000000000910'
+      FROM calculated
+      INNER JOIN stock_updated USING (product_id, warehouse_id, organization_id, field_key)
+      RETURNING id
+    ),
+    audit AS (
+      INSERT INTO v9.audit_events (
+        organization_id, actor_user_id, action, entity_type, entity_id, after_state
+      )
+      SELECT v9.get_public_organization_id(),
+        'b8200000-0000-4000-8000-000000000820',
+        'business_inventory_movement.receipt',
+        'business_inventory_movement', movement.id::text,
+        jsonb_build_object('idempotency_key', 'd9100000-0000-4000-8000-000000000910')
+      FROM movement
+      RETURNING id
+    )
+    SELECT count(*) FROM movement INNER JOIN audit ON true;
+  EXCEPTION WHEN unique_violation THEN
+    unique_violation_seen := true;
+  END;
+
+  IF NOT unique_violation_seen THEN
+    RAISE EXCEPTION 'A repeated stock movement request did not hit the database unique key.';
+  END IF;
+
+  SELECT on_hand INTO balance_after_retry
+  FROM v9.business_product_stock
+  WHERE product_id = 'c1000000-0000-4000-8000-000000000001'
+    AND warehouse_id = 'c3000000-0000-4000-8000-000000000003'
+    AND organization_id = v9.get_public_organization_id();
+
+  SELECT count(*)::integer INTO movement_count
+  FROM v9.business_inventory_movements
+  WHERE organization_id = v9.get_public_organization_id()
+    AND idempotency_key = 'd9100000-0000-4000-8000-000000000910';
+
+  IF balance_after_retry <> balance_after_first OR movement_count <> 1 THEN
+    RAISE EXCEPTION 'Retry must not change stock twice; first %, after retry %, movements %.',
+      balance_after_first, balance_after_retry, movement_count;
+  END IF;
+END
+$manual_stock_movement_idempotency$;
+
+
 COMMIT;
 
 SELECT 'PASS PostgreSQL 16 business order lifecycle: tenant/actor binding, serialized stock reservation, exact fulfillment sale movements, idempotent cancellation, insufficient-stock rejection, multi-item atomicity and audit events.' AS result;
