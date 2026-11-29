@@ -52,6 +52,10 @@ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/migrations/0044_tenant_row_leve
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/migrations/0044_tenant_row_level_security.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/migrations/0045_tenant_scope_field_application_identity.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/migrations/0045_tenant_scope_field_application_identity.sql
+# Reapply after the legacy blanket grants above to prove that runtime defaults
+# and system-table permissions are revoked idempotently.
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/migrations/0049_v9_default_privilege_hardening.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/migrations/0049_v9_default_privilege_hardening.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/postgres16/tenant-rls-integration.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/postgres16/business-order-lifecycle-integration.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/postgres16/finance-lifecycle-integration.sql
