@@ -119,3 +119,6 @@ The disconnected browser-demo persistence layer has been removed from the rehabi
 Two unused Neon branches from the old enterprise/role-activation workstream were removed after checking that they were not default/Production branches, had no children, and were not referenced by current Vercel `V9_DATABASE_URL` Preview mappings. Active QA/rehearsal branches and all safety copies remain. See the cleanup register for exact paths and branch IDs.
 
 The old Git branch `arena/v9.2-preview` and its historical Vercel Preview deployment records remain pending manual repository/deployment cleanup; they are not used as Production or as the rehabilitation Preview. The connected GitHub/Vercel actions available for this task do not expose branch/deployment deletion.
+
+
+**Latest verification:** the exact PR head `2f4fb98a5822593a095bbd75b3f9de06aacf7a8d` passed the V9.2 quality gate on 29 November 2026 (organization reporting regression, core workspace shell contract, TypeScript validation, and Next.js production build). This does not replace isolated Preview or authenticated browser UAT.
