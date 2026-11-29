@@ -1280,6 +1280,19 @@ BEGIN
       IF visible_rows <> 2 THEN
         RAISE EXCEPTION 'External viewer should see only its two own session rows in this CI fixture.';
       END IF;
+    ELSIF table_name = 'user_accounts' THEN
+      -- The account policy permits the authenticated actor to read only its
+      -- own account row; passwords/other users' account rows remain hidden.
+      EXECUTE 'SELECT count(*) FROM v9.user_accounts WHERE id <> ''40000000-0000-4000-8000-000000000004'''
+        INTO visible_rows;
+      IF visible_rows <> 0 THEN
+        RAISE EXCEPTION 'External viewer can read % other-user account row(s).', visible_rows;
+      END IF;
+      EXECUTE 'SELECT count(*) FROM v9.user_accounts WHERE id = ''40000000-0000-4000-8000-000000000004'''
+        INTO visible_rows;
+      IF visible_rows <> 1 THEN
+        RAISE EXCEPTION 'External viewer must see exactly its own account row.';
+      END IF;
     ELSE
       EXECUTE format('SELECT count(*) FROM v9.%I', table_name)
         INTO visible_rows;
