@@ -113,7 +113,6 @@ export function FileUploadField({
           {selectedFile && uploadId ? (
             <button
               type="button"
-              disabled={state === "uploading"}
               onClick={() => void uploadFile(selectedFile, uploadId, retryStorageKey)}
               className="sb-btn sb-btn-outline !h-7 !px-2 text-[10px]"
             >
