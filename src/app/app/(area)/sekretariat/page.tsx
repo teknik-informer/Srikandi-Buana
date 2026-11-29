@@ -30,7 +30,7 @@ const letterStatusLabel: Record<SecretariatDashboardLetter["status"], string> = 
   selesai: "Selesai",
 };
 
-const letterStatusTone: Record<LetterRow["status"], "warning" | "info" | "success"> = {
+const letterStatusTone: Record<SecretariatDashboardLetter["status"], "warning" | "info" | "success"> = {
   baru: "warning",
   diproses: "info",
   selesai: "success",
