@@ -70,3 +70,17 @@ Ini **menulis akun dan audit ke DB yang ditunjuk URL**. Pastikan target benar se
 ## Keamanan
 
 `.env.local` diabaikan Git. Jangan commit env rahasia, dump database, `node_modules`, `.next`, atau ZIP distribusi. ZIP lokal berisi secret acak khusus salinan tersebut: jangan jadikan konfigurasi Production. Jika mengunduh ZIP yang sudah menyertakan `.env.local`, setup akan mempertahankannya; untuk salinan development terisolasi lain, buat env baru sebelum digunakan.
+
+
+## 6. Status rehabilitasi Preview V9.2 (30 November 2026)
+
+Status operasional cabang `arena/63969216-srikandi-buana`: **BLOCKED — jangan dipromosikan ke Production** sampai perbedaan skema/migrasi dan UAT administrator diselesaikan.
+
+- Preview memiliki konfigurasi Gmail untuk pengiriman dan origin HTTPS aktivasi yang dibatasi pada cabang ini. Konfigurasi ada bukan bukti SMTP berhasil menerima pesan atau pesan masuk Inbox.
+- Database Preview masih memiliki akun QA `qa-admin@srikandibuana.test` dengan status aktif dan penugasan `organization_admin`. Jalur kompatibilitas legacy diaktifkan; kata sandi tidak diperiksa atau diubah dalam audit ini.
+- `kwt.srikandibuana@gmail.com` belum terdaftar pada database Preview yang diperiksa. Jangan membuat akun admin melalui bootstrap pertama, karena database sudah berisi akun.
+- **PENTING: migration ledger Neon Preview tidak cocok dengan nama berkas migration pada branch.** Ledger mencatat 0044 tenant RLS, 0045 tenant scope, 0046 finance reversal, 0047 business stock lifecycle, 0048 inventory idempotency, dan 0049 default privilege hardening. Berkas branch pada nomor yang sama berbeda. Jangan menjalankan batch 0044–0049 atau migration onboarding sampai pemetaan checksum, baseline, dan rencana rekonsiliasi disetujui.
+- Runtime database role tidak memiliki hak DDL. Jangan menaikkan hak role runtime sebagai jalan pintas. Diperlukan operator database berwenang untuk menyelesaikan rekonsiliasi skema dengan credential migrasi terpisah dan terbatas pada Preview.
+- Catatan rinci dan gerbang UAT: `docs/ADMIN-ONBOARDING-PREVIEW-UAT.md`.
+
+**Definisi selesai:** migrasi cocok dan tervalidasi pada Neon Preview terisolasi; alur provisioning admin terotorisasi dan diaudit tersedia; email aktivasi teruji; akun Gmail target berhasil aktivasi dan login; QA lama tetap berfungsi; build/deployment Preview READY; seluruh bukti UAT tercatat. Sampai itu terjadi, status BLOCKED tetap berlaku.
