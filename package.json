@@ -7,6 +7,9 @@
     "node": ">=20.11 <27"
   },
   "scripts": {
+    "install:prepare": "node --env-file=.env.install.local scripts/prepare-fresh-install.mjs",
+    "install:admin": "node --env-file=.env.local scripts/bootstrap-v9-admin.mjs",
+    "test:fresh-install": "node scripts/test-fresh-install.mjs",
     "local:setup": "node scripts/setup-local.mjs",
     "local:check": "node scripts/check-local.mjs",
     "test:local-setup": "node scripts/test-local-setup.mjs",

@@ -1,4 +1,6 @@
-# Srikandi Buana — paket lokal VS Code
+# Srikandi Buana — instalasi baru & lokal VS Code
+
+**Akun GitHub + Neon + Vercel baru/kosong? Mulai dari [INSTALL-BARU.md](INSTALL-BARU.md).** Installer baru menyiapkan seluruh 51 file migrasi dan role runtime secara atomik, tanpa database lama. Bagian di bawah adalah cara menjalankan lokal dengan database yang sudah siap.
 
 Aplikasi Next.js 16 / React 19 / TypeScript. Paket ini menjalankan **server aplikasi di komputer Anda**. Database masih menggunakan **Neon HTTP** melalui `@neondatabase/serverless`; ini **bukan paket offline beserta database/data/akun bawaan**. PostgreSQL Docker/localhost biasa belum didukung driver aplikasi saat ini.
 

@@ -18,3 +18,6 @@ tsconfig.tsbuildinfo
 .env.*
 !env.sample
 local-release/
+
+# Fresh-install private generated SQL (contains runtime password)
+.install/
