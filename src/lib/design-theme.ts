@@ -12,14 +12,22 @@ import {
 
 interface ThemeSettingRow {
   setting_value: unknown;
+  version?: string;
 }
 
 
 export async function getDesignThemeSettings(organizationId: string): Promise<DesignThemeSettings> {
+  return (await getDesignThemeEditorSettings(organizationId)).theme;
+}
+
+// Read value and version in the same query; separate reads can pair stale
+// form content with a newer version and defeat optimistic conflict checks.
+export async function getDesignThemeEditorSettings(organizationId: string): Promise<{ theme: DesignThemeSettings; version: string }> {
   try {
     const sql = getV9Sql();
     const result = await sql`
-      SELECT setting_value
+      SELECT setting_value,
+        to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS version
       FROM v9.system_settings
       WHERE organization_id = ${organizationId}
         AND setting_key = 'design_theme'
@@ -27,7 +35,10 @@ export async function getDesignThemeSettings(organizationId: string): Promise<De
       LIMIT 1
     `;
     const row = rowsFromResult<ThemeSettingRow>(result)[0];
-    return row ? normalizeDesignTheme(row.setting_value) : DEFAULT_DESIGN_THEME;
+    return {
+      theme: row ? normalizeDesignTheme(row.setting_value) : DEFAULT_DESIGN_THEME,
+      version: row?.version ?? "new",
+    };
   } catch (error) {
     console.error("[design-theme] Settings read failed", error instanceof Error ? error.name : "UnknownError");
     throw new Error("Pengaturan tema organisasi tidak dapat dibaca.");

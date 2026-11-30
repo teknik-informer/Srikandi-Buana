@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { can, requireIdentity } from "@/lib/session";
 import { getV9Sql, rowsFromResult } from "@/lib/db";
-import { getSecretariatTemplate } from "@/lib/secretariat-templates";
+import { parseDocumentDistribution } from "@/lib/document-presentation";
+import { getSecretariatTemplate, type GeneratedDocumentContent } from "@/lib/secretariat-templates";
 
 const CATEGORIES = ["SK", "Laporan", "SOP", "Surat", "Notulen", "Publikasi"] as const;
 const VISIBILITIES = ["publik", "internal", "terbatas"] as const;
@@ -375,6 +376,8 @@ export async function finalizeSecretariatDocument(formData: FormData): Promise<v
         WHERE document.id = ${id}
           AND document.organization_id = ${identity.organizationId}
           AND document.status = 'draft'
+          -- Generated revisions require officer endorsement, never generic finalization.
+          AND NOT EXISTS (SELECT 1 FROM v9.secretariat_document_generations WHERE document_id = document.id)
           AND (
             EXISTS (
               SELECT 1 FROM v9.secretariat_document_files AS file
@@ -492,15 +495,27 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
   const documentDate = String(formData.get("document_date") ?? "").trim();
   const owner = String(formData.get("owner_label") ?? "").trim().replace(/\s+/g, " ");
   const visibility = String(formData.get("visibility") ?? "internal").trim();
+  const distribution = parseDocumentDistribution(formData);
+  const generatorPath = (result: string) => {
+    const query = new URLSearchParams({ result });
+    if (documentId && validUuid(documentId)) query.set("document_id", documentId);
+    const sources = [
+      ["source_meeting_id", submittedMeetingId], ["source_minutes_id", submittedMinutesId],
+      ["source_letter_id", submittedLetterId], ["source_field_activity_id", submittedFieldActivityId],
+      ["source_field_program_id", submittedFieldProgramId],
+    ].filter(([, id]) => id);
+    if (sources.length === 1 && validUuid(sources[0][1])) query.set(sources[0][0], sources[0][1]);
+    return `/app/sekretariat/template${template ? "/" + template.code : ""}?${query.toString()}`;
+  };
 
-  if (!template || title.length < 3 || title.length > 300 ||
+  if (!distribution || !template || title.length < 3 || title.length > 300 ||
       number.length > 100 || !validDate(documentDate) ||
       owner.length < 2 || owner.length > 160 ||
       !["internal", "terbatas"].includes(visibility) ||
       (documentId && !validUuid(documentId)) ||
       [submittedMeetingId, submittedMinutesId, submittedLetterId, submittedFieldActivityId, submittedFieldProgramId].some((id) => id && !validUuid(id)) ||
       [submittedMeetingId, submittedMinutesId, submittedLetterId, submittedFieldActivityId, submittedFieldProgramId].filter(Boolean).length > 1) {
-    redirect("/app/sekretariat/template?result=invalid");
+    redirect(generatorPath("invalid"));
   }
 
   const sql = getV9Sql();
@@ -534,15 +549,15 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
       }>(existingSourceResult)[0];
     } catch (error) {
       logFailure("secretariat-document-source-check", error);
-      redirect(`/app/sekretariat/template/${template.code}?result=error`);
+      redirect(generatorPath("error"));
     }
-    if (!persistedSource) redirect(`/app/sekretariat/template/${template.code}?result=unavailable`);
+    if (!persistedSource) redirect(generatorPath("unavailable"));
     if ((submittedMeetingId && submittedMeetingId !== persistedSource.source_meeting_id) ||
         (submittedMinutesId && submittedMinutesId !== persistedSource.source_minutes_id) ||
         (submittedLetterId && submittedLetterId !== persistedSource.source_letter_id) ||
         (submittedFieldActivityId && submittedFieldActivityId !== persistedSource.source_field_activity_id) ||
         (submittedFieldProgramId && submittedFieldProgramId !== persistedSource.source_field_program_id)) {
-      redirect(`/app/sekretariat/template/${template.code}?result=source-invalid`);
+      redirect(generatorPath("source-invalid"));
     }
   }
 
@@ -558,7 +573,7 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
       (sourceMinutesId && template.code !== "TPL-NOT") ||
       (sourceLetterId && template.code !== "TPL-KEL") ||
       ((sourceFieldActivityId || sourceFieldProgramId) && template.code !== "TPL-LAP")) {
-    redirect(`/app/sekretariat/template/${template.code}?result=source-invalid`);
+    redirect(generatorPath("source-invalid"));
   }
 
   let sourceReference: string | null = null;
@@ -621,10 +636,10 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
     }
   } catch (error) {
     logFailure("secretariat-document-source-validate", error);
-    redirect(`/app/sekretariat/template/${template.code}?result=error`);
+    redirect(generatorPath("error"));
   }
   if (sourceCount && (!sourceReference || ((sourceFieldActivityId || sourceFieldProgramId) && !resolvedSourceFieldKey))) {
-    redirect(`/app/sekretariat/template/${template.code}?result=source-invalid`);
+    redirect(generatorPath("source-invalid"));
   }
 
   const values = new Map<string, string>();
@@ -636,17 +651,17 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
       : raw.trim().replace(/\s+/g, " ");
 
     if ((field.required && !value) || value.length > field.maxLength) {
-      redirect(`/app/sekretariat/template/${template.code}?result=invalid`);
+      redirect(generatorPath("invalid"));
     }
     if (field.type === "date" && value && !validDate(value)) {
-      redirect(`/app/sekretariat/template/${template.code}?result=invalid`);
+      redirect(generatorPath("invalid"));
     }
     totalCharacters += value.length;
     values.set(field.key, value);
   }
 
   if (totalCharacters > 30000) {
-    redirect(`/app/sekretariat/template/${template.code}?result=too-long`);
+    redirect(generatorPath("too-long"));
   }
 
   const groups = template.sections.map((section) => ({
@@ -675,12 +690,12 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
     organization = rowsFromResult<{ legal_name: string; short_name: string; address: string | null }>(organizationResult)[0];
   } catch (error) {
     logFailure("secretariat-document-generator-organization", error);
-    redirect(`/app/sekretariat/template/${template.code}?result=error`);
+    redirect(generatorPath("error"));
   }
 
-  if (!organization) redirect(`/app/sekretariat/template/${template.code}?result=unavailable`);
+  if (!organization) redirect(generatorPath("unavailable"));
 
-  const content = {
+  const content: GeneratedDocumentContent = {
     version: 1 as const,
     templateCode: template.code,
     templateName: template.name,
@@ -689,7 +704,8 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
     documentNumber: number || null,
     documentDate,
     ownerLabel: owner,
-    organization,
+    organization: { legalName: organization.legal_name, shortName: organization.short_name, address: organization.address },
+    distribution,
     groups,
     source: sourceCount ? {
       kind: sourceMeetingId ? "meeting" as const :
@@ -704,7 +720,7 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
   const contentJson = JSON.stringify(content);
   const contentSha256 = createHash("sha256").update(contentJson).digest("hex");
   if (Buffer.byteLength(contentJson, "utf8") > 100000) {
-    redirect(`/app/sekretariat/template/${template.code}?result=too-long`);
+    redirect(generatorPath("too-long"));
   }
 
   let saved: { id: string; revision_no: number; operation: "created" | "revised" } | undefined;
@@ -860,14 +876,14 @@ export async function saveGeneratedSecretariatDocument(formData: FormData): Prom
   } catch (error) {
     logFailure("secretariat-document-generator-save", error);
     const message = error instanceof Error ? error.message.toLowerCase() : "";
-    if (message.includes("unique")) redirect(`/app/sekretariat/template/${template.code}?result=duplicate`);
+    if (message.includes("unique")) redirect(generatorPath("duplicate"));
     if (message.includes("foreign key") || message.includes("source")) {
-      redirect(`/app/sekretariat/template/${template.code}?result=source-invalid`);
+      redirect(generatorPath("source-invalid"));
     }
-    redirect(`/app/sekretariat/template/${template.code}?result=error`);
+    redirect(generatorPath("error"));
   }
 
-  if (!saved) redirect(`/app/sekretariat/template/${template.code}?result=unavailable`);
+  if (!saved) redirect(generatorPath("unavailable"));
   revalidatePath("/app/sekretariat/dokumen");
   revalidatePath("/app/sekretariat/template");
   revalidatePath("/app/sekretariat/program");

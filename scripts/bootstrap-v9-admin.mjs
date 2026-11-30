@@ -46,21 +46,20 @@ const passwordHash = [
   derived.toString("hex"),
 ].join("$");
 
-// This single statement claims the bootstrap latch, creates the first account,
-// grants only organization_admin, writes an audit event, then marks completion.
+// This single statement creates the first account and claims the unique latch last.
+// A competing bootstrap fails its unique insert and rolls back ALL its writes.
+// It grants only organization_admin, writes an audit event, then marks completion.
 // If any dependent step fails, PostgreSQL rolls the entire statement back.
 const sql = neon(connectionString);
 const rows = await sql`
   WITH claim AS (
-    INSERT INTO v9.bootstrap_state (id)
     SELECT 1
     WHERE NOT EXISTS (SELECT 1 FROM v9.user_accounts)
+      AND NOT EXISTS (SELECT 1 FROM v9.bootstrap_state)
       AND EXISTS (
         SELECT 1 FROM v9.organizations
         WHERE slug = 'srikandi-buana' AND status = 'active'
       )
-    ON CONFLICT (id) DO NOTHING
-    RETURNING id
   ),
   person AS (
     INSERT INTO v9.people (full_name, email, status)
@@ -118,17 +117,14 @@ const rows = await sql`
       'bootstrap.first_organization_admin',
       'user_account',
       assignment.user_id::text,
-      jsonb_build_object('email', ${email}, 'role', 'organization_admin')
+      jsonb_build_object('email', ${email}::text, 'role', 'organization_admin')
     FROM assignment
     RETURNING id
   ),
   completed AS (
-    UPDATE v9.bootstrap_state AS state
-    SET completed_at = now(),
-        completed_by = assignment.user_id
-    FROM assignment
-    WHERE state.id = 1
-    RETURNING state.completed_at
+    INSERT INTO v9.bootstrap_state (id, completed_at, completed_by)
+    SELECT 1, now(), assignment.user_id FROM assignment
+    RETURNING completed_at
   )
   SELECT account.id AS user_id, completed.completed_at
   FROM account

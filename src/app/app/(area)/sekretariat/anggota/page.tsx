@@ -199,7 +199,7 @@ export default async function BukuIndukPage({
                         <td className="whitespace-nowrap font-mono text-[11px] text-muted">
                           {member.member_number ?? <span className="font-sans text-muted2">Belum ditetapkan</span>}
                         </td>
-                        <td className="font-semibold text-ink">{member.full_name}</td>
+                        <td className="font-semibold text-ink">{member.full_name}{canManage ? <Link href={`/app/sekretariat/anggota/akses?membership_id=${member.id}`} className="mt-2 block text-xs font-semibold text-primary-700 underline">Kelola akses portal</Link> : null}</td>
                         <td>
                           {member.phone ? (
                             <div className="flex items-center gap-1.5 text-[11.5px] text-ink2"><Phone size={11} />{member.phone}</div>
@@ -263,7 +263,7 @@ export default async function BukuIndukPage({
                   <article key={member.id} className="rounded-[10px] border border-line bg-white p-3.5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-[13px] font-semibold text-ink">{member.full_name}</div>
+                        <div className="text-[13px] font-semibold text-ink">{member.full_name}</div>{canManage ? <Link href={`/app/sekretariat/anggota/akses?membership_id=${member.id}`} className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold text-primary-700 underline">Kelola akses portal</Link> : null}
                         <div className="mt-0.5 font-mono text-[10px] text-muted2">{member.id.slice(0, 8)}</div>
                       </div>
                       <Badge tone={statusTone[member.status]}>{statusLabel[member.status]}</Badge>
@@ -307,7 +307,7 @@ export default async function BukuIndukPage({
       <div className="mt-5">
         <Notice tone="info" title="Pengelolaan data dan privasi">
           Buku induk adalah sumber data keanggotaan. Status, nomor induk, dan riwayat perubahan dikelola
-          oleh petugas berwenang serta dicatat pada audit. Pengaktifan anggota tidak otomatis membuat akun login.
+          oleh petugas berwenang serta dicatat pada audit. Pengaktifan anggota tidak otomatis membuat akun login. Gunakan Kelola akses portal untuk mengirim email aktivasi setelah mencocokkan identitas dan alamat email anggota. Cadangan manual memerlukan verifikasi kepemilikan email oleh petugas.
         </Notice>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE_ORIGIN = "https://srikandibuana.vercel.app";
+const SITE_ORIGIN = new URL(process.env.APP_URL || "https://srikandibuana.vercel.app").origin;
 
 /**
  * Only routes verified as active public pages on the rehabilitation Preview

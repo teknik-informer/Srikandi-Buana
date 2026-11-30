@@ -24,10 +24,15 @@ export default async function TemplatePage() {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="Kerangka tersedia" value={SECRETARIAT_TEMPLATES.length} note="Dapat digunakan untuk membuat draf" />
-        <StatCard label="Jenis surat" value={3} note="SK dan dua jenis korespondensi" tone="info" />
+        <StatCard label="Surat & keputusan" value={SECRETARIAT_TEMPLATES.filter(template => template.category === "Surat" || template.category === "SK").length} note="Keputusan, undangan, korespondensi, permohonan" tone="info" />
         <StatCard label="Laporan & notulen" value={2} note="Kegiatan dan rapat" tone="success" />
       </div>
 
+      <div className="mt-5"><Notice tone="info" title="Alur hasil yang jelas">
+        1. Isi dokumen dan rencana penerima. 2. Simpan draf ke Register Dokumen. 3. Periksa halaman hasil dan finalkan sesuai kewenangan.
+        4. Cetak atau simpan PDF melalui browser. 5. Serahkan salinan secara manual hanya setelah dasar akses dan pengesahan diperiksa.
+        Nama penerima tidak otomatis membuat akun, memberikan akses aplikasi, atau mengirim pesan.
+      </Notice></div>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         {SECRETARIAT_TEMPLATES.map((template) => (
           <Card key={template.code}>
@@ -65,8 +70,7 @@ export default async function TemplatePage() {
         <Notice tone="warning" title="Kerangka bantu, bukan pengesahan">
           Generator tidak mengarang nomor surat resmi, dasar hukum, keputusan organisasi, atau tanda tangan.
           Nomor resmi boleh dikosongkan sampai ditetapkan. Setiap hasil masuk ke Register Dokumen sebagai draf,
-          dan harus diperiksa sebelum finalisasi. Untuk dokumen yang memerlukan bukti bertanda tangan, unggah
-          berkas hasil pemindaian atau PDF pada register setelah dokumen ditandatangani.
+          dan harus diperiksa sebelum pengesahan. Ketua dapat mengesahkan melalui akunnya; Sekretaris hanya undangan dan surat administratif rutin. QR verifikasi akan tercetak setelah pengesahan revisi internal/terbatas. QR ini bukan tanda tangan elektronik tersertifikasi.
         </Notice>
       </div>
     </div>

@@ -28,6 +28,8 @@ const statusTone: Record<LetterRow["status"], "warning" | "info" | "success"> = 
 
 export default async function EkspedisiPage() {
   const identity = await requireIdentity("secretariat:read");
+  let letters: LetterRow[];
+  try {
   const sql = getV9Sql();
   const query = await sql`
     SELECT
@@ -45,7 +47,11 @@ export default async function EkspedisiPage() {
     ORDER BY letter_date DESC, created_at DESC
     LIMIT 500
   `;
-  const letters = rowsFromResult<LetterRow>(query);
+  letters = rowsFromResult<LetterRow>(query);
+  } catch {
+    console.warn("[secretariat-expedition] Register unavailable");
+    return <div className="pb-10"><PageHeader eyebrow="Sekretariat" title="Pemantauan surat tidak dapat dimuat" description="Data gagal dibaca, bukan berarti register kosong." /><Notice tone="danger" title="Koneksi register gagal"><a href="/app/sekretariat/ekspedisi" className="underline">Muat ulang</a> untuk mencoba kembali.</Notice></div>;
+  }
   const keluar = letters.filter((letter) => letter.direction === "keluar");
   const masuk = letters.filter((letter) => letter.direction === "masuk");
   const perluTindak = letters.filter((letter) => letter.status !== "selesai");
@@ -55,7 +61,7 @@ export default async function EkspedisiPage() {
       <PageHeader
         eyebrow="Sekretariat"
         title="Agenda surat & ekspedisi"
-        description="Pemantauan surat keluar dan tindak lanjut surat masuk. Catatan ekspedisi terhubung dengan register surat Sekretariat."
+        description="Pemantauan maksimal 500 surat terbaru dari register Sekretariat. Status proses bukan bukti pengiriman atau penerimaan surat oleh tujuan."
         actions={<Link href="/app/sekretariat/surat" className="sb-btn sb-btn-outline">Buka register surat</Link>}
       />
 
@@ -128,7 +134,7 @@ export default async function EkspedisiPage() {
 
       <div className="mt-4 flex items-center gap-2 text-[11px] text-muted2">
         <CalendarClock size={13} />
-        Register dan ekspedisi menggunakan satu sumber data surat yang sama.
+        Register dan pemantauan ini memakai sumber surat yang sama. Bukti penyerahan, nomor resi, dan penerimaan belum dicatat pada halaman ini.
       </div>
     </div>
   );

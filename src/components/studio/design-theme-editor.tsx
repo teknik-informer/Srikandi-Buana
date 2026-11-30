@@ -64,22 +64,29 @@ function ColorControl({
 
 export function DesignThemeEditor({
   initialTheme,
+  initialVersion,
   history,
 }: {
   initialTheme: DesignThemeSettings;
+  initialVersion: string;
   history: DesignThemeHistoryItem[];
 }) {
   const router = useRouter();
   const [theme, setTheme] = useState<DesignThemeSettings>(initialTheme);
+  const [version, setVersion] = useState(initialVersion);
   const [result, action, pending] = useActionState(saveDesignTheme, EMPTY_RESULT);
 
   useEffect(() => {
     setTheme(initialTheme);
-  }, [initialTheme]);
+    setVersion(initialVersion);
+  }, [initialTheme, initialVersion]);
 
   useEffect(() => {
-    if (result.ok) router.refresh();
-  }, [result.ok, router]);
+    if (result.ok && result.version) {
+      setVersion(result.version);
+      router.refresh();
+    }
+  }, [result, router]);
 
   function patchColor(key: keyof DesignThemeColors, value: string) {
     setTheme((current) => ({
@@ -220,6 +227,7 @@ export function DesignThemeEditor({
       </div>
 
       <form action={action} className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+        <input type="hidden" name="version" value={version} readOnly />
         <input type="hidden" name="settings_json" value={JSON.stringify(theme)} readOnly />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">

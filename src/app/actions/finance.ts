@@ -2167,6 +2167,7 @@ export async function closeFinancePeriod(formData: FormData): Promise<void> {
         WHERE period.id = ${periodId}
           AND period.organization_id = ${identity.organizationId}
           AND period.status = 'open'
+          AND period.created_by <> ${identity.userId}
         FOR UPDATE
       ),
       updated AS (
@@ -2176,9 +2177,6 @@ export async function closeFinancePeriod(formData: FormData): Promise<void> {
           closed_by = ${identity.userId},
           closed_at = now(),
           close_note = ${closeNote},
-          reopened_by = NULL,
-          reopened_at = NULL,
-          reopen_note = NULL,
           updated_by = ${identity.userId},
           updated_at = now()
         FROM before_row
@@ -2248,6 +2246,7 @@ export async function reopenFinancePeriod(formData: FormData): Promise<void> {
         WHERE period.id = ${periodId}
           AND period.organization_id = ${identity.organizationId}
           AND period.status = 'closed'
+          AND period.closed_by <> ${identity.userId}
         FOR UPDATE
       ),
       updated AS (

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import {getLauncherLayout} from "@/lib/launcher-layout";
+import {LauncherWidgetGrid} from "@/components/launcher-widget-grid";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getIdentity, can } from "@/lib/session";
@@ -311,6 +313,8 @@ export default async function AppHome() {
     (accessibleAppCount + accessibleFields.length) + " aplikasi dapat diakses",
   ];
 
+  const launcherLayout = await getLauncherLayout(identity.organizationId);
+
   return (
     <div className="pb-10">
       <AppBanner
@@ -329,6 +333,8 @@ export default async function AppHome() {
           ...(canAccessApp(identity, "studio") ? [{ href: "/studio", label: "Studio Pengelola" }] : []),
         ]}
       />
+
+      {!launcherLayout.available ? <div className="mb-4"><Notice tone="warning" title="Susunan bawaan dipakai sementara">Pengaturan layout belum dapat dimuat. Ini tidak mengubah hak akses; sumber data tiap widget tetap diperiksa secara terpisah.</Notice></div> : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {taskScope ? (
@@ -377,9 +383,8 @@ export default async function AppHome() {
         ) : null}
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-        <div className="space-y-4">
-          <Card>
+      <LauncherWidgetGrid settings={launcherLayout.settings} widgets={{
+        directory: (<Card>
             <CardHeader
               title="Pilih aplikasi"
               subtitle="Aplikasi ditampilkan sesuai kewenangan akun"
@@ -421,9 +426,8 @@ export default async function AppHome() {
                 <p className="px-2 py-4 text-sm text-muted">Belum ada aplikasi lain yang diberikan kepada akun ini.</p>
               )}
             </div>
-          </Card>
-
-          {canReadAnyField ? (
+          </Card>),
+        fields: (canReadAnyField ? (
             <Card>
               <CardHeader title="Aplikasi bidang" subtitle="Registry bidang dan status aktif dibaca dari organisasi" />
               {fieldsUnavailable ? (
@@ -448,11 +452,8 @@ export default async function AppHome() {
                 <p className="p-4 text-sm text-muted">Belum ada aplikasi bidang aktif yang dapat diakses akun ini.</p>
               )}
             </Card>
-          ) : null}
-        </div>
-
-        <div className="space-y-4">
-          <Card>
+          ) : null),
+        tasks: (<Card>
             <CardHeader title="Tugas yang dapat Anda lihat" subtitle="Data tugas tersimpan pada layanan organisasi" />
             {tasksUnavailable ? (
               <div className="p-4"><Notice tone="danger" title="Data tugas belum tersedia">Daftar tugas tidak ditampilkan sebagai daftar kosong palsu.</Notice></div>
@@ -476,9 +477,8 @@ export default async function AppHome() {
               <p className="px-4 py-4 text-sm text-muted">Tidak ada tugas terbuka pada lingkup akun ini.</p>
             )}
             {taskScope ? <div className="border-t border-line px-4 py-2.5"><Link href={taskHref} className="text-[11.5px] font-semibold text-primary-700">Buka daftar tugas →</Link></div> : null}
-          </Card>
-
-          <Card>
+          </Card>),
+        agenda: (<Card>
             <CardHeader title="Agenda terdekat" action={agendaScope ? <Link href={agendaHref} className="text-[11.5px] font-semibold text-primary-700">Kalender</Link> : undefined} />
             {agendaUnavailable ? (
               <div className="p-4"><Notice tone="danger" title="Agenda belum dapat dimuat">Agenda tidak ditampilkan sebagai data kosong palsu.</Notice></div>
@@ -499,9 +499,8 @@ export default async function AppHome() {
             ) : (
               <p className="px-4 py-4 text-sm text-muted">Belum ada agenda mendatang pada lingkup akun ini.</p>
             )}
-          </Card>
-
-          {canReadAnyApprovals ? (
+          </Card>),
+        approvals: (canReadAnyApprovals ? (
             <Card>
               <CardHeader title="Persetujuan" subtitle="Antrean domain yang memang dapat Anda tinjau" />
               {approvalsUnavailable ? (
@@ -520,13 +519,11 @@ export default async function AppHome() {
               )}
               <div className="border-t border-line px-4 py-2.5"><Link href="/app/pengurus/persetujuan" className="text-[11.5px] font-semibold text-primary-700">Buka kotak persetujuan →</Link></div>
             </Card>
-          ) : null}
-
-          <Notice tone="info" title="Notifikasi belum aktif">
-            Pusat notifikasi bersama belum diaktifkan. Halaman ini tidak menampilkan pesan contoh atau status pengiriman yang belum terjadi.
-          </Notice>
-        </div>
-      </div>
+          ) : null),
+        notifications: (<Notice tone="info" title="Notifikasi tugas">
+            <Link href="/app/notifikasi" className="font-semibold underline">Buka pusat notifikasi</Link> untuk melihat penugasan aktif kepada Anda dan menyimpan status baca di server.
+          </Notice>),
+      }} />
     </div>
   );
 }

@@ -50,7 +50,7 @@ for (const [name, source, marker] of [
   ["Organization Studio", organization, "Editor tata kelola"],
   ["Workflow Studio", workflow, "Workflow Builder"],
   ["Release Studio", release, "Approval & rollback"],
-  ["Theme Manager", theme, "Density per aplikasi"],
+
 ]) {
   assert.match(source, /ComingSoonBadge/, name + " must show a coming-soon marker");
   assert.ok(source.includes(marker), name + " must identify the unfinished capability");
@@ -59,6 +59,10 @@ assert.match(studio, /comingSoon: "CMS halaman & revisi"/);
 assert.match(studio, /comingSoon: "Widget Layout"/);
 assert.match(studio, /comingSoon: "Workflow Editor"/);
 assert.match(studio, /status: "Theme Manager aktif"/);
+assert.match(theme, /WorkspaceDensityEditor/);
+assert.match(theme, /getWorkspaceDensity\(identity.organizationId\)/);
+assert.doesNotMatch(theme, /ComingSoonBadge/);
+assert.doesNotMatch(studio, /comingSoon: "Density per aplikasi"/);
 assert.doesNotMatch(studio, /Editor preset dan penyimpanan tema belum aktif/);
 
 assert.match(portal, /ComingSoonBadge/);
@@ -66,16 +70,15 @@ assert.match(portal, /Dataset eksternal masih terkunci/);
 assert.match(portal, /if \(!siteSettings\.features\.externalPortal\) notFound\(\)/);
 assert.match(portal, /Registri grant berbagi data/);
 
-assert.match(notifications, /ComingSoonBadge/);
-assert.match(notifications, /LockKeyhole/);
-assert.match(notifications, /Notifikasi operasional belum diaktifkan/);
+assert.doesNotMatch(notifications, /ComingSoonBadge|Notifikasi operasional belum diaktifkan/);
+assert.match(notifications, /NotificationReadButton/);
+assert.match(notifications, /Notifikasi gagal dimuat/);
 
-for (const marker of ["Form Builder", "Relasi dokumen bidang", "Anggaran formal & realisasi", "Editor pengaturan bidang"]) {
+for (const marker of ["Form Builder", "Relasi dokumen bidang", "Anggaran formal & realisasi"]) {
   assert.ok(fieldNav.includes(marker), "Field navigation must identify " + marker);
   assert.ok(fieldSection.includes(marker), "Field section must show " + marker);
 }
-assert.match(shell, /notices\.length === 0/);
-assert.match(shell, /LockKeyhole size=\{8\}/);
+assert.match(shell, /Buka pusat notifikasi untuk memuat penugasan aktif/);
 
 assert.match(cashBank, /ComingSoonBadge/);
 assert.match(cashBank, /Rekonsiliasi bank/);
@@ -85,7 +88,6 @@ assert.match(receivables, /Sub-ledger invoice/);
 assert.match(receivables, /belum mencatat invoice/);
 assert.match(accountingSettings, /ComingSoonBadge/);
 for (const feature of [
-  "Periode fiskal",
   "Import mutasi bank",
   "Sub-ledger invoice",
   "Pengembalian dana",
@@ -93,6 +95,8 @@ for (const feature of [
 ]) {
   assert.ok(accountingSettings.includes(feature), "Missing pending accounting marker: " + feature);
 }
+assert.match(accountingSettings, /FinancePeriodControls/);
+assert.match(fieldSection, /FieldSettingsForm/);
 assert.match(pos, /ComingSoonBadge/);
 assert.match(pos, /Posting otomatis ke buku besar/);
 assert.match(pos, /Kuitansi pembayaran terpisah dari jurnal penjualan/);

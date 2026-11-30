@@ -123,7 +123,7 @@ export function AppShell({
               alt="Srikandi Buana"
               width={900}
               height={329}
-              className="h-[32px] w-auto sm:h-[36px] lg:h-[42px]"
+              className="h-[26px] w-auto sm:h-[36px] lg:h-[42px]"
               decoding="async"
               fetchPriority="high"
             />
@@ -132,9 +132,9 @@ export function AppShell({
           {/* Right cluster — the previous site's model: create, then a compact
               search button that opens the search dialog (also ⌘K), then the
               bell and the person. The bar itself stays clean. */}
-          <div className="ml-auto flex items-center gap-1.5">
-            <Link href="/app/cepat" className="hidden items-center gap-1 rounded-full bg-[#7ddc93] px-3.5 py-2 text-[12px] font-bold text-[#0e2a16] shadow-[0_6px_16px_-8px_rgba(0,0,0,0.5)] transition hover:bg-[#9ae8ac] sm:inline-flex">
-              <Plus size={14} /> Buat
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <Link href="/app/cepat" aria-label="Tambah dan kelola data layanan" title="Tambah dan kelola data layanan" className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-full bg-[#7ddc93] px-2 text-[12px] font-bold text-[#0e2a16] shadow-[0_6px_16px_-8px_rgba(0,0,0,0.5)] transition hover:bg-[#9ae8ac] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3.5">
+              <Plus size={16} aria-hidden /><span className="hidden sm:inline">Tambah</span>
             </Link>
 
             <SearchButton />
@@ -145,15 +145,10 @@ export function AppShell({
                 type="button"
                 onClick={() => { setBell((v) => !v); setLauncher(false); setUser(false); }}
                 className="relative inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#0d2b18]/55 text-white ring-1 ring-inset ring-white/20 hover:bg-[#0d2b18]/80"
-                aria-label={`Notifikasi${unread ? `, ${unread} belum dibaca` : ""}${notices.length === 0 ? ", segera hadir, layanan belum aktif" : ""}`}
+                aria-label={`Notifikasi${unread ? `, ${unread} belum dibaca` : ""}`}
                 aria-expanded={bell}
               >
                 <Bell size={16} />
-                {notices.length === 0 ? (
-                  <span className="absolute bottom-[2px] right-[2px] grid h-3.5 w-3.5 place-items-center rounded-full bg-[#e6e9ed] text-[#566273] ring-1 ring-[#14351f]" aria-hidden>
-                    <LockKeyhole size={8} />
-                  </span>
-                ) : null}
                 {unread > 0 && (
                   <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--sb-accent-500)] px-1 text-[9.5px] font-bold text-[#241500]">
                     {unread}
@@ -166,11 +161,7 @@ export function AppShell({
                     <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
                       <span className="flex items-center gap-2 text-[12px] font-semibold text-ink">
                         Notifikasi
-                        {notices.length === 0 ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#f3f5f7] px-2 py-1 text-[9px] font-semibold text-[#566273]">
-                            <LockKeyhole size={9} /> Segera Hadir
-                          </span>
-                        ) : null}
+
                       </span>
                       <div className="flex items-center gap-2">
                         <Link href="/app/notifikasi" className="text-[11px] font-semibold text-primary-700">Lihat semua</Link>
@@ -194,7 +185,7 @@ export function AppShell({
                       </ul>
                     ) : (
                       <div className="px-4 py-4 text-[11.5px] leading-relaxed text-muted">
-                        Layanan notifikasi belum diaktifkan. Pemberitahuan akan muncul di sini setelah layanan tersedia.
+                        Buka pusat notifikasi untuk memuat penugasan aktif dan status baca dari server. Ringkasan tidak dimuat di popover ini.
                       </div>
                     )}
                   </div>

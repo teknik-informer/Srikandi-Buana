@@ -1,3 +1,5 @@
+import { ServiceActionDirectory } from "@/components/service-action-directory";
+import { getServiceActions } from "@/lib/service-actions";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageHeader, Notice } from "@/components/ui";
@@ -6,7 +8,7 @@ import { getIdentity, can } from "@/lib/session";
 import { canAccessApp } from "@/lib/app-access";
 import { getV9Sql, rowsFromResult } from "@/lib/db";
 
-export const metadata: Metadata = { title: "Buat Cepat" };
+export const metadata: Metadata = { title: "Tambah & Kelola Layanan" };
 
 interface FieldRow {
   field_key: string;
@@ -38,19 +40,25 @@ export default async function CepatPage({
     ? identity.field
     : null;
 
+  const canSellPos = can(identity, "pos:sell");
   let fieldRows: FieldRow[] = [];
+  let inactiveFields: FieldRow[] = [];
   let registryUnavailable = false;
-  if (canReadOrganization || fieldScope) {
+  if (canReadOrganization || fieldScope || canSellPos) {
     try {
       const sql = getV9Sql();
-      fieldRows = rowsFromResult<FieldRow>(await sql`
-        SELECT field_key, name, short_name, is_enabled
+      const registryRows = rowsFromResult<FieldRow>(await sql`
+        SELECT field_key, name, short_name, is_enabled = true AS is_enabled
         FROM v9.field_applications
         WHERE organization_id = ${identity.organizationId}
-          AND is_enabled = true
-          AND (${canReadOrganization} = true OR field_key = ${fieldScope})
+          AND (${canReadOrganization} = true OR field_key = ${fieldScope}
+            OR (${canSellPos} = true AND field_key = 'usaha'))
         ORDER BY display_order, name
       `).filter((row) => FIELD_KEYS.includes(row.field_key as FieldKey));
+      fieldRows = registryRows.filter(row => row.is_enabled);
+      inactiveFields = registryRows.filter(row => !row.is_enabled && (
+        canAccessApp(identity, row.field_key as FieldKey) || (row.field_key === 'usaha' && canSellPos)
+      ));
     } catch (error) {
       registryUnavailable = true;
       console.warn(
@@ -118,6 +126,7 @@ export default async function CepatPage({
     });
   }
 
+  const serviceActions = getServiceActions(identity, fieldRows.map(field => field.field_key));
   const requested = (await searchParams).buat;
   const initialKind = options.some((option) => option.kind === requested)
     ? requested as QuickCreateOption["kind"]
@@ -127,8 +136,8 @@ export default async function CepatPage({
     <div className="pb-10">
       <PageHeader
         eyebrow="Workspace"
-        title="Buat"
-        description="Pilih catatan yang akan dibuat. Setiap formulir menyimpan ke data organisasi melalui layanan server dan mengikuti hak akses akun Anda."
+        title="Tambah & kelola layanan"
+        description="Formulir cepat dan akses modul operasional sesuai kewenangan akun. Tersedia di ponsel, tablet, dan desktop."
       />
       {registryUnavailable ? (
         <div className="mb-4">
@@ -142,7 +151,20 @@ export default async function CepatPage({
           Pencatatan bidang, sekretariat, dan pengajuan anggota disimpan pada database organisasi. Pengajuan anggota tetap menunggu proses verifikasi dan tidak otomatis menjadi akun aktif.
         </Notice>
       </div>
+      {inactiveFields.length ? <div className="mb-4"><Notice tone="warning" title="Layanan bidang nonaktif">
+        {inactiveFields.map(field => field.short_name || field.name).join(', ')} belum diaktifkan pada registri organisasi.
+        Pintasan penambahan untuk bidang tersebut tidak ditawarkan; hubungi pengurus untuk penetapan aktivasi.
+      </Notice></div> : null}
+      <h2 className="mb-3 text-lg font-bold text-ink">Formulir cepat</h2>
       <BuatCepatPanel options={options} fields={fields} initialKind={initialKind} />
+      <ServiceActionDirectory actions={serviceActions} />
+      <div className="mt-6">
+        <Notice tone="info" title="Batas layanan dan tindakan hapus">
+          Pintasan bukan bukti seluruh layanan sudah aktif. Form Builder, rekonsiliasi bank, invoice, refund/posting otomatis POS,
+          dan grant dataset eksternal belum tersedia. Data berjejak audit tidak selalu dapat dihapus;
+          gunakan arsip, pembatalan, atau pembalikan yang disediakan modul. Tidak ada tombol hapus massal lintas layanan.
+        </Notice>
+      </div>
     </div>
   );
 }

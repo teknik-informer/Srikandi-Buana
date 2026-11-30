@@ -37,7 +37,7 @@ export default async function GabungPage() {
                 "Pengajuan tercatat pada antrean Bidang Organisasi & Keanggotaan.",
                 "Verifikasi data dan kunjungan singkat bila diperlukan.",
                 "Keputusan diterima/tidak diterima dikomunikasikan langsung.",
-                "Jika diterima, akun portal dibuat setelah data diverifikasi.",
+                "Jika diterima dan keanggotaan diaktifkan, petugas mengirim undangan aktivasi ke email Anda. Buka tautan verifikasi dan buat kata sandi sendiri.",
               ].map((s, i) => (
                 <li key={i} className="flex gap-2.5">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-100 text-[10.5px] font-bold text-primary-800">{i + 1}</span>

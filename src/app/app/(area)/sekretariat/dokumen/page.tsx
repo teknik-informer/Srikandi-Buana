@@ -188,6 +188,9 @@ export default async function DokumenPage({
     created: { tone: "success", text: "Dokumen berhasil diregistrasi. Status awal adalah draf." },
     updated: { tone: "success", text: "Metadata dokumen berhasil diperbarui." },
     "file-uploaded": { tone: "success", text: "Versi berkas berhasil diunggah. Dokumen kembali ke draf untuk diperiksa sebelum difinalkan." },
+    "signing-denied": { tone: "danger", text: "Hanya akun Ketua atau Sekretaris sesuai jenis surat yang boleh mengesahkan. Administrator bukan otomatis penandatangan." },
+    "signing-blocked": { tone: "warning", text: "Pengesahan ditolak. Periksa nomor resmi, jenis kewenangan, status draf, dan versi terkini dokumen." },
+    "signing-error": { tone: "danger", text: "Pengesahan belum tersimpan. Periksa migrasi 0045 dan koneksi database; tidak ada klaim berhasil." },
     finalized: { tone: "success", text: "Dokumen difinalkan. Dokumen publik yang disetujui kini dapat diakses dari website." },
     archived: { tone: "success", text: "Dokumen dipindahkan ke arsip tanpa menghapus riwayat berkas." },
     duplicate: { tone: "danger", text: "Nomor dokumen sudah digunakan pada organisasi ini." },
@@ -344,7 +347,7 @@ export default async function DokumenPage({
                             ) : null}
                             {document.has_generated_content && document.status !== "arsip" ? (
                               <Link href={`/app/sekretariat/dokumen/${document.id}/cetak`} className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary-700">
-                                <FileText size={12} /> Isi dokumen · rev {document.generated_revision}
+                                <FileText size={12} /> Hasil generator · rev {document.generated_revision}
                               </Link>
                             ) : null}
                             {!document.file_name && !document.has_generated_content ? (
@@ -384,7 +387,7 @@ export default async function DokumenPage({
                                 <FileUploadField name="asset_id" label="Unggah revisi berkas" required scopeKind="organization" category="document" />
                                 <button type="submit" className="sb-btn sb-btn-outline !h-7 !w-full !px-2 text-[10px]">Unggah revisi berkas</button>
                               </form>
-                              {document.status === "draft" ? (
+                              {document.status === "draft" && document.has_generated_content ? <Link href={`/app/sekretariat/dokumen/${document.id}/cetak`} className="sb-btn sb-btn-outline !h-auto min-h-9 !w-full !px-2 text-[10px]">Periksa / sahkan dengan QR</Link> : document.status === "draft" ? (
                                 <form action={finalizeSecretariatDocument}>
                                   <input type="hidden" name="document_id" value={document.id} />
                                   <button type="submit" disabled={(!document.file_name && !document.has_generated_content) ||
@@ -445,7 +448,7 @@ export default async function DokumenPage({
                       ) : null}
                       {document.has_generated_content && document.status !== "arsip" ? (
                         <Link href={`/app/sekretariat/dokumen/${document.id}/cetak`} className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-primary-700">
-                          <FileText size={12} /> Buka isi & cetak · rev {document.generated_revision}
+                          <FileText size={12} /> Hasil, penerima & cetak · rev {document.generated_revision}
                         </Link>
                       ) : null}
                       {!document.file_name && !document.has_generated_content ? <span className="text-[10.5px] text-muted2">Belum ada isi atau berkas</span> : null}
@@ -476,7 +479,7 @@ export default async function DokumenPage({
                           <div className="min-w-0 flex-1"><FileUploadField name="asset_id" label="Berkas revisi" required scopeKind="organization" category="document" /></div>
                           <button type="submit" className="sb-btn sb-btn-outline !h-9 !px-3 text-[10px]">Unggah</button>
                         </form>
-                        {document.status === "draft" ? (
+                        {document.status === "draft" && document.has_generated_content ? <Link href={`/app/sekretariat/dokumen/${document.id}/cetak`} className="sb-btn sb-btn-outline min-h-11 !w-full text-[10.5px]">Periksa / sahkan dengan QR</Link> : document.status === "draft" ? (
                           <form action={finalizeSecretariatDocument}>
                             <input type="hidden" name="document_id" value={document.id} />
                             <button type="submit" disabled={(!document.file_name && !document.has_generated_content) ||
@@ -506,7 +509,7 @@ export default async function DokumenPage({
       <div className="mt-5">
         <Notice tone="info" title="Akses, berkas, dan revisi">
           Konten hasil generator disimpan sebagai revisi yang tidak dapat ditimpa. Dokumen internal atau
-          terbatas dapat difinalkan setelah isi diperiksa. Dokumen publik memerlukan berkas final yang
+          terbatas perlu pengesahan Ketua/Sekretaris sesuai jenis surat melalui halaman cetak untuk memperoleh QR verifikasi. Finalisasi biasa tidak mengesahkan hasil generator. Dokumen publik memerlukan berkas final yang
           diunggah sebelum dapat difinalkan dan dipublikasikan. Mengunggah berkas atau membuat revisi isi
           membuka draf kembali untuk pemeriksaan ulang. Dokumen tidak dihapus, tetapi dipindahkan ke arsip.
         </Notice>

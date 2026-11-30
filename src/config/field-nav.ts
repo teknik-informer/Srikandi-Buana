@@ -21,7 +21,7 @@ const SECTIONS: { key: string; label: string; group: string; comingSoon?: string
   { key: "dokumen", label: "Dokumen & Bukti", group: "Dokumen", comingSoon: "Relasi dokumen bidang" },
   { key: "anggaran", label: "Anggaran & Realisasi", group: "Anggaran", comingSoon: "Anggaran formal & realisasi" },
   { key: "laporan", label: "Laporan & Evaluasi", group: "Laporan" },
-  { key: "pengaturan", label: "Pengaturan Bidang", group: "Pengaturan", comingSoon: "Editor pengaturan bidang" },
+  { key: "pengaturan", label: "Pengaturan Bidang", group: "Pengaturan" },
 ];
 
 export const FIELD_SECTION_KEYS = SECTIONS.map((s) => s.key).filter(Boolean);

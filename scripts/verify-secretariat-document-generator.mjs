@@ -13,6 +13,7 @@ const actions = read("src/app/actions/secretariat-documents.ts");
 const migration = read("db/migrations/0040_secretariat_document_generator.sql");
 const registerPage = read("src/app/app/(area)/sekretariat/dokumen/page.tsx");
 const printPage = read("src/app/app/(area)/sekretariat/dokumen/[id]/cetak/page.tsx");
+const sheet = read("src/components/secretariat-document-sheet.tsx");
 const printActions = read("src/components/secretariat-document-print-actions.tsx");
 const globalStyles = read("src/app/globals.css");
 
@@ -86,10 +87,10 @@ assert.ok(
   printPage.includes('requireIdentity("secretariat:read")') &&
   printPage.includes("identity.organizationId") &&
   printPage.includes('document.status <> \'arsip\'') &&
-  printPage.includes("generated.groups.map") &&
+  sheet.includes("generated.groups.map") &&
   printPage.includes("document.status === \"draft\"") &&
-  printPage.includes("DRAF — BELUM DISAHKAN") &&
-  printPage.includes("finalizeSecretariatDocument") &&
+  sheet.includes("DRAF — BELUM DISAHKAN") &&
+  printPage.includes("endorseSecretariatDocument") &&
   printPage.includes("document.visibility !== \"publik\""),
   "The print view must enforce organization access, show generated content, and only provide revision controls for supported visibility.",
 );
@@ -101,7 +102,7 @@ assert.ok(
 );
 
 assert.ok(
-  printPage.includes('id="sb-generated-document-print"') &&
+  sheet.includes('id="sb-generated-document-print"') &&
   globalStyles.includes("@page {") &&
   globalStyles.includes("size: A4;") &&
   globalStyles.includes("body * {") &&

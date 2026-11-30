@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { requireIdentity } from "@/lib/session";
 import { CoreShell } from "@/components/core-shell";
+import { getWorkspaceDensity } from "@/lib/workspace-density";
+import { WorkspaceDensityBoundary } from "@/components/workspace-density-boundary";
 
 const STUDIO_NAV = [
   { label: "Studio Pengelola", items: [
@@ -15,6 +17,7 @@ const STUDIO_NAV = [
   { label: "Tata kelola", items: [
     { label: "Organization Studio", href: "/studio/organisasi" },
     { label: "Design & Theme", href: "/studio/tema" },
+    { label: "Email & Notifikasi", href: "/studio/email" },
     { label: "Modul & Ekstensi", href: "/studio/modul" },
     { label: "Rilis & Riwayat", href: "/studio/rilis" },
   ] },
@@ -40,9 +43,12 @@ export default async function StudioLayout({ children }: { children: React.React
   const isSecretary = identity.roleKey === "secretary";
   if (!isAdministrator && !isSecretary) redirect("/app");
   const nav = isSecretary ? SECRETARY_STUDIO_NAV : STUDIO_NAV;
+  const density = await getWorkspaceDensity(identity.organizationId);
   return (
-    <CoreShell identity={identity} activeApp="studio" nav={nav}>
-      {children}
-    </CoreShell>
+    <WorkspaceDensityBoundary {...density}>
+      <CoreShell identity={identity} activeApp="studio" nav={nav}>
+        {children}
+      </CoreShell>
+    </WorkspaceDensityBoundary>
   );
 }

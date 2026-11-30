@@ -9,3 +9,15 @@ coverage
 .vercel
 next-env.d.ts
 tsconfig.tsbuildinfo
+
+# Local browser harness binaries and caches
+.cache/
+
+# Local secrets and downloadable source bundles
+.env
+.env.*
+!env.sample
+local-release/
+
+# Fresh-install private generated SQL (contains runtime password)
+.install/

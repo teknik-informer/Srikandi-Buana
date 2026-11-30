@@ -14,6 +14,7 @@ import {
 export interface SaveDesignThemeState {
   ok: boolean;
   message: string;
+  version?: string;
 }
 
 export async function saveDesignTheme(
@@ -22,6 +23,15 @@ export async function saveDesignTheme(
 ): Promise<SaveDesignThemeState> {
   const identity = await requireRoles(["platform_admin", "organization_admin"]);
   const raw = String(formData.get("settings_json") ?? "");
+  const version = String(formData.get("version") ?? "");
+  const validVersion = version === "new" || (
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(version) &&
+    Number.isFinite(Date.parse(version))
+  );
+  if (formData.getAll("version").length !== 1 || !validVersion) {
+    return { ok: false, message: "Versi tema tidak valid. Muat ulang halaman sebelum menyimpan." };
+  }
+  const expectedVersion = version === "new" ? null : version;
 
   if (!raw || raw.length > 12_000) {
     return { ok: false, message: "Konfigurasi tema tidak valid atau terlalu besar." };
@@ -58,6 +68,7 @@ export async function saveDesignTheme(
   const invalid = validateDesignTheme(theme);
   if (invalid) return { ok: false, message: invalid };
 
+  let savedVersion: string;
   try {
     const sql = getV9Sql();
     const result = await sql`
@@ -68,17 +79,19 @@ export async function saveDesignTheme(
           AND setting_key = 'design_theme'
       ),
       saved AS (
-        INSERT INTO v9.system_settings
+        INSERT INTO v9.system_settings AS setting
           (organization_id, setting_key, setting_value, visibility, updated_by, updated_at)
-        VALUES
-          (${identity.organizationId}, 'design_theme', ${JSON.stringify(theme)}::jsonb, 'public', ${identity.userId}, now())
+        SELECT
+          ${identity.organizationId}, 'design_theme', ${JSON.stringify(theme)}::jsonb, 'public', ${identity.userId}, clock_timestamp()
+        WHERE ${expectedVersion}::timestamptz IS NULL OR EXISTS(SELECT 1 FROM existing)
         ON CONFLICT (organization_id, setting_key)
         DO UPDATE SET
           setting_value = EXCLUDED.setting_value,
           visibility = 'public',
           updated_by = EXCLUDED.updated_by,
-          updated_at = now()
-        RETURNING organization_id, setting_value
+          updated_at = GREATEST(clock_timestamp(), setting.updated_at + interval '1 microsecond')
+        WHERE setting.updated_at = ${expectedVersion}::timestamptz
+        RETURNING organization_id, setting_value, updated_at
       ),
       audit AS (
         INSERT INTO v9.audit_events
@@ -94,14 +107,17 @@ export async function saveDesignTheme(
         FROM saved
         RETURNING id
       )
-      SELECT saved.setting_value
+      SELECT saved.setting_value,
+        to_char(saved.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS version
       FROM saved
       CROSS JOIN audit
     `;
 
-    if (!rowsFromResult<{ setting_value: unknown }>(result).length) {
-      return { ok: false, message: "Tema belum tersimpan. Perubahan sebelumnya tetap berlaku." };
+    const saved = rowsFromResult<{ version: string }>(result)[0];
+    if (!saved) {
+      return { ok: false, message: "Tema telah berubah atau dihapus di sesi lain. Pilihan Anda belum disimpan; muat ulang dan periksa perubahan terbaru sebelum mencoba lagi." };
     }
+    savedVersion = saved.version;
   } catch (error) {
     const errorType = error instanceof Error && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(error.name)
       ? error.name
@@ -113,5 +129,5 @@ export async function saveDesignTheme(
   revalidateTag("v9-public-design-theme", "max");
   revalidatePath("/", "layout");
   revalidatePath("/studio/tema");
-  return { ok: true, message: "Tema berhasil disimpan dan akan diterapkan pada seluruh tampilan aplikasi." };
+  return { ok: true, message: "Tema berhasil disimpan dan akan diterapkan pada seluruh tampilan aplikasi.", version: savedVersion };
 }

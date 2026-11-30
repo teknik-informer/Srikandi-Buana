@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE_ORIGIN = "https://srikandibuana.vercel.app";
+const SITE_ORIGIN = new URL(process.env.APP_URL || "https://srikandibuana.vercel.app").origin;
 
 /**
  * Robots directives are indexing hints, never an access-control mechanism.
@@ -14,6 +14,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: [
         "/api/",
+        "/verifikasi-surat/",
         "/app/",
         "/studio/",
         "/portal/",
@@ -23,6 +24,7 @@ export default function robots(): MetadataRoute.Robots {
         "/masuk",
         "/keluar",
         "/aktivasi",
+        "/aktivasi-anggota/",
         "/aktivasi-admin",
         "/qa-pulihkan",
       ],

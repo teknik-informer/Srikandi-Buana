@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { can, getIdentity } from "@/lib/session";
+import { getTaskNotifications } from "@/lib/notifications";
 import { NotifikasiClient } from "./notifikasi-client";
 
 export const metadata: Metadata = { title: "Notifikasi" };
@@ -16,7 +17,9 @@ export default async function NotifikasiPage() {
     can(identity, "organization:team:approve");
 
   const shortcuts = [
-    ...(canReviewApprovals
+    { label: "Preferensi email", href: "/app/preferensi-email" },
+    { label: "Agenda saya", href: "/app/agenda-saya" },
+    ...(canReviewApprovals && can(identity, "organization:read")
       ? [{ label: "Kotak Persetujuan", href: "/app/pengurus/persetujuan" }]
       : []),
     ...(can(identity, "organization:read")
@@ -27,5 +30,13 @@ export default async function NotifikasiPage() {
       : []),
   ];
 
-  return <NotifikasiClient shortcuts={shortcuts} />;
+  let notifications: Awaited<ReturnType<typeof getTaskNotifications>> = [];
+  let unavailable = false;
+  try {
+    notifications = await getTaskNotifications(identity);
+  } catch {
+    unavailable = true;
+    console.error("[notifications] inbox source unavailable");
+  }
+  return <NotifikasiClient shortcuts={shortcuts} notifications={notifications} unavailable={unavailable} />;
 }

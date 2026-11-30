@@ -25,7 +25,7 @@ assert.doesNotMatch(
 );
 assert.match(
   appShell,
-  /Layanan notifikasi belum diaktifkan/,
+  /Buka pusat notifikasi untuk memuat penugasan aktif/,
   "The notification popover must explain when the real notification service is unavailable.",
 );
 assert.match(
@@ -850,7 +850,7 @@ assert.ok(
 );
 assert.ok(
   websiteStudio.includes("PublicSiteSettingsEditor") &&
-  websiteStudio.includes("getPublicSiteSettings"),
+  websiteStudio.includes("getStudioWebsiteSettings"),
   "Website Studio must load and render the shared settings editor.",
 );
 assert.ok(

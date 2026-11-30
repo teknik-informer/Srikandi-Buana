@@ -91,11 +91,13 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeRef.current();
       if (e.key !== "Tab" || !ref.current) return;
       const nodes = ref.current.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -112,19 +114,20 @@ export function Modal({
       }
     };
     document.addEventListener("keydown", onKey);
-    const t = window.setTimeout(() => {
-      const first = ref.current?.querySelector<HTMLElement>(
-        'input:not([type="hidden"]), select, textarea, button.sb-btn-primary',
-      );
-      first?.focus();
-    }, 30);
+    // Focus synchronously after commit. A delayed timer can steal focus from
+    // someone already typing into another field (and race browser automation).
+    const previousFocus = document.activeElement;
+    const first = ref.current?.querySelector<HTMLElement>(
+      'input:not([type="hidden"]), select, textarea, button.sb-btn-primary',
+    );
+    if (!ref.current?.contains(document.activeElement)) first?.focus();
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      window.clearTimeout(t);
       document.body.style.overflow = "";
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

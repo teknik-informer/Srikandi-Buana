@@ -1,3 +1,4 @@
+import { Notice, PageHeader } from "@/components/ui";
 import type { Metadata } from "next";
 import { getV9Sql, rowsFromResult } from "@/lib/db";
 import { can, requireIdentity } from "@/lib/session";
@@ -12,11 +13,14 @@ export default async function SuratPage({
 }) {
   const identity = await requireIdentity("secretariat:read");
   const { result } = await searchParams;
+  let rows: SecretariatLetter[];
+  try {
   const sql = getV9Sql();
   const query = await sql`
     SELECT
       letter.id::text AS id,
       letter.reference_no,
+      letter.updated_at::text AS version,
       letter.direction,
       letter.number,
       letter.subject,
@@ -39,7 +43,11 @@ export default async function SuratPage({
     ORDER BY letter.letter_date DESC, letter.created_at DESC
     LIMIT 500
   `;
-  const rows = rowsFromResult<SecretariatLetter>(query);
+  rows = rowsFromResult<SecretariatLetter>(query);
+  } catch {
+    console.warn("[secretariat-letter] Register unavailable");
+    return <div className="pb-10"><PageHeader eyebrow="Sekretariat" title="Register surat tidak dapat dimuat" description="Tidak menampilkan data kosong seolah-olah belum ada surat." /><Notice tone="danger" title="Koneksi register gagal">Tidak ada perubahan yang disimpan. <a href="/app/sekretariat/surat" className="underline">Muat ulang register</a> sebelum melanjutkan.</Notice></div>;
+  }
 
   return (
     <SuratClient

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { BrandStage } from "@/components/brand-stage";
 import { getPublicDesignThemeVariables } from "@/lib/design-theme";
 import "./globals.css";
@@ -8,9 +8,9 @@ import "./globals.css";
  * Reference artwork uses a modern geometric sans. Self-hosted by next/font so
  * there is no external request at runtime and no layout shift.
  */
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+const jakarta = localFont({
+  src: "./fonts/plus-jakarta-sans-latin-wght-normal.woff2",
+  weight: "200 800",
   variable: "--font-jakarta",
   display: "swap",
 });
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   },
   description:
     "Kelompok Wanita Tani Srikandi Buana, Desa Ngadimulyo, Kedu, Temanggung. Profil, program, pelatihan, produk anggota, dan layanan organisasi.",
-  metadataBase: new URL("https://srikandibuana.vercel.app"),
+  metadataBase: new URL(process.env.APP_URL || "https://srikandibuana.vercel.app"),
   /**
    * Icon set carried over from the previous production site, unchanged — same
    * files, same sizes, same theme colour, so installed apps and browser tabs

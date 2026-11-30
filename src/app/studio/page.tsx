@@ -9,6 +9,7 @@ import { requireRoles } from "@/lib/session";
 export const metadata: Metadata = { title: "Studio Pengelola" };
 
 const BUILDERS = [
+  { name: "Email & Notifikasi", href: "/studio/email", description: "Kebijakan pengiriman, waktu pengingat WIB, identitas template, email uji, dan pemantauan antrean dengan retry teraudit.", status: "Kontrol email", comingSoon: "", icon: <Blocks size={16} /> },
   {
     name: "Website Studio",
     href: "/studio/website",
@@ -20,7 +21,7 @@ const BUILDERS = [
   {
     name: "Application Studio",
     href: "/studio/aplikasi",
-    description: "Registry aplikasi bidang aktif. Pengelolaan template, cloning, dan menu instance belum tersedia.",
+    description: "Aktif/nonaktif aplikasi bidang dengan konfirmasi, alasan, dan audit tersimpan. Pengelolaan template, cloning, dan menu instance belum tersedia.",
     status: "Registry live",
     comingSoon: "Template & cloning",
     icon: <Building2 size={16} />,
@@ -36,7 +37,7 @@ const BUILDERS = [
   {
     name: "Dashboard Studio",
     href: "/studio/dashboard",
-    description: "Dashboard operasional dapat dibuka sesuai izin. Pengaturan grid, widget, dan tata letak per peran belum tersimpan.",
+    description: "Urutan widget dan kolom Beranda dapat disimpan untuk organisasi. Widget bebas dan layout per peran/dashboard domain masih belum tersedia.",
     status: "Dashboard aktif",
     comingSoon: "Widget Layout",
     icon: <Blocks size={16} />,
@@ -60,9 +61,8 @@ const BUILDERS = [
   {
     name: "Design & Theme",
     href: "/studio/tema",
-    description: "Preset, palet, radius, penyimpanan tema organisasi, dan audit perubahan telah aktif. Density per aplikasi belum tersedia.",
+    description: "Preset, palet, radius, dan kepadatan tabel/kontrol per aplikasi disimpan untuk organisasi dengan audit perubahan.",
     status: "Theme Manager aktif",
-    comingSoon: "Density per aplikasi",
     icon: <Palette size={16} />,
   },
   {
@@ -110,7 +110,7 @@ export default async function StudioHome() {
             </div>
             <h2 className="mt-3 text-[12.5px] font-semibold text-ink group-hover:text-primary-800">{builder.name}</h2>
             <p className="mt-1 min-h-[48px] text-[10.5px] leading-relaxed text-muted">{builder.description}</p>
-            <span className="mt-3 inline-flex items-center gap-1 text-[10.5px] font-semibold text-primary-700">Buka builder <ArrowRight size={12} /></span>
+            <span className="mt-3 inline-flex items-center gap-1 text-[10.5px] font-semibold text-primary-700">Buka area <ArrowRight size={12} /></span>
           </Link>
         ))}
       </div>

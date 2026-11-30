@@ -12,6 +12,7 @@ const builder = read("src/app/app/(area)/sekretariat/template/[code]/page.tsx");
 const templates = read("src/lib/secretariat-templates.ts");
 const fieldOperations = read("src/components/field-operations-section.tsx");
 const register = read("src/app/app/(area)/sekretariat/dokumen/page.tsx");
+const sheet = read("src/components/secretariat-document-sheet.tsx");
 const printPage = read("src/app/app/(area)/sekretariat/dokumen/[id]/cetak/page.tsx");
 
 assert.ok(
@@ -82,8 +83,8 @@ assert.ok(
   register.includes("source_field_program.reference_no") &&
   register.includes("source_field_activity_id") &&
   register.includes("source_field_program_id") &&
-  printPage.includes('generated.source.kind === "field_activity"') &&
-  printPage.includes('"Program bidang"'),
+  sheet.includes('generated.source.kind === "field_activity"') &&
+  sheet.includes('"Program bidang"'),
   "The register and printed report must retain the originating activity or program reference.",
 );
 

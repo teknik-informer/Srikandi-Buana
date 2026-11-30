@@ -11,10 +11,12 @@ const [layout, robots, sitemap] = await Promise.all([
 ]);
 
 assert.ok(
-  layout.includes(`metadataBase: new URL("${origin}")`),
-  "Root metadataBase must use the verified Production domain.",
+  layout.includes(`metadataBase: new URL(process.env.APP_URL || "${origin}")`),
+  "Root metadataBase must honor APP_URL with the existing domain as compatibility fallback.",
 );
 assert.ok(!layout.includes(staleOrigin), "Root metadata must not retain the retired domain.");
+assert.ok(robots.includes("process.env.APP_URL"));
+assert.ok(sitemap.includes("process.env.APP_URL"));
 assert.ok(robots.includes(origin), "robots.ts must publish the canonical host.");
 assert.ok(robots.includes("/app/") && robots.includes("/studio/"), "Robots rules must exclude private workspaces.");
 assert.ok(robots.includes("/api/"), "Robots rules must exclude API routes.");
